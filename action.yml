@@ -3,7 +3,7 @@ name: ToolShield Audit
 description: Zero-dependency MCP and config scanner with SARIF, JSON, and Markdown output.
 branding:
   icon: shield
-  color: blue
+  color: orange
 
 inputs:
   file:

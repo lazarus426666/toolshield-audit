@@ -1,6 +1,6 @@
 {
   "name": "toolshield-audit",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "type": "module",
   "bin": {
     "toolshield-audit": "./bin/toolshield-audit.mjs"

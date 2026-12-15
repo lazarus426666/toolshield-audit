@@ -7,8 +7,8 @@ const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
 if (!token || !accountId) throw new Error('CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are required');
 
 const srcDir = new URL('../src/', import.meta.url);
-const entries = (await readdir(srcDir, { withFileTypes: true }))
-  .filter((d) => d.isFile() && d.name.endsWith('.js'));
+const wanted = new Set(['worker.js', 'engine.js', 'rules_engine.js', 'ui.js', 'samples.js']);
+const entries = (await readdir(srcDir, { withFileTypes: true })).filter((d) => d.isFile() && wanted.has(d.name));
 const modules = {};
 for (const ent of entries) modules[`src/${ent.name}`] = await readFile(new URL(ent.name, srcDir), 'utf8');
 
@@ -33,14 +33,9 @@ const metadata = {
 
 const form = new FormData();
 form.append('metadata', JSON.stringify(metadata));
-for (const [name, content] of Object.entries(modules)) {
-  form.append(name, new Blob([content], { type: 'application/javascript+module' }), name);
-}
+for (const [name, content] of Object.entries(modules)) form.append(name, new Blob([content], { type: 'application/javascript+module' }), name);
 
-const res = await fetch(
-  `https://api.cloudflare.com/client/v4/accounts/${accountId}/workers/scripts/${cfg.worker_name}`,
-  { method: 'PUT', headers: { Authorization: `Bearer ${token}` }, body: form },
-);
+const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/workers/scripts/${cfg.worker_name}`, { method: 'PUT', headers: { Authorization: `Bearer ${token}` }, body: form });
 const json = await res.json();
 if (!res.ok || json.success === false) throw new Error(JSON.stringify(json));
 console.log(`✓ Uploaded ${Object.keys(modules).length} modules to ${cfg.worker_name}`);
