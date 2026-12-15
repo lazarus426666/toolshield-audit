@@ -7,7 +7,7 @@ const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
 if (!token || !accountId) throw new Error('CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are required');
 
 const srcDir = new URL('../src/', import.meta.url);
-const wanted = new Set(['worker.js', 'worker-core.js', 'scanner.js', 'rules_engine.js', 'ui.js']);
+const wanted = new Set(['worker.js', 'worker-core.js', 'scanner.js', 'rules_engine.js', 'ui.js', 'mcp_http.js']);
 const entries = (await readdir(srcDir, { withFileTypes: true })).filter((d) => d.isFile() && wanted.has(d.name));
 const modules = {};
 for (const ent of entries) modules[`src/${ent.name}`] = await readFile(new URL(ent.name, srcDir), 'utf8');
@@ -16,7 +16,7 @@ const plainTextBindings = [
   { name: 'STRIPE_PRICE_DEEP_19', type: 'plain_text', text: cfg.stripe_price_deep_19 || 'price_1UmqA4RGqcS2hSAMs8CE8avb' },
   { name: 'STRIPE_PRICE_BUNDLE_49', type: 'plain_text', text: cfg.stripe_price_bundle_49 || 'price_1UmqA5RGqcS2hSAMKi6WYZlI' },
   { name: 'PUBLIC_BASE_URL', type: 'plain_text', text: cfg.public_base_url || 'https://app.toolshield-audit.workers.dev' },
-  { name: 'AZURE_MODEL', type: 'plain_text', text: cfg.azure_model || 'gpt-5.4-mini' },
+  { name: 'AZURE_MODEL', type: 'plain_text', text: cfg.azure_model || 'gpt-5.4-mini' }
 ];
 
 const metadata = {
@@ -25,10 +25,10 @@ const metadata = {
   compatibility_flags: [],
   bindings: [
     { name: 'AUDIT_KV', type: 'kv_namespace', namespace_id: cfg.kv_namespace_id },
-    ...plainTextBindings,
+    ...plainTextBindings
   ],
   keep_bindings: ['secret_text'],
-  keep_vars: true,
+  keep_vars: true
 };
 
 const form = new FormData();

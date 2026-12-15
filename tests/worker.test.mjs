@@ -54,7 +54,7 @@ test('rules, guides, health, and sitemap pages are present', async () => {
   const env = makeEnv();
   let res = await handleRequest(new Request('https://x/api/health'), env);
   assert.equal(res.status, 200);
-  assert.equal((await res.json()).version, '1.3.0');
+  assert.equal((await res.json()).version, '1.4.0');
   res = await handleRequest(new Request('https://x/rules'), env);
   assert.equal(res.status, 200);
   assert.match(await res.text(), /AgentRulesLint Web Scanner/);
