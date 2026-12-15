@@ -7,12 +7,29 @@
     "url": "https://github.com/lazarus426666/toolshield-audit",
     "source": "github"
   },
-  "version": "1.5.0",
+  "version": "1.5.1",
   "websiteUrl": "https://app.toolshield-audit.workers.dev",
   "remotes": [
     {
       "type": "streamable-http",
       "url": "https://app.toolshield-audit.workers.dev/mcp"
+    }
+  ],
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "toolshield-audit",
+      "version": "1.5.1",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "--mcp",
+          "description": "Start stdio MCP server mode"
+        }
+      ]
     }
   ]
 }

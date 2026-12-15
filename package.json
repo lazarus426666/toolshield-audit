@@ -1,20 +1,43 @@
 {
   "name": "toolshield-audit",
-  "version": "1.5.0",
+  "version": "1.5.1",
+  "description": "Deterministic MCP security scanner with CLI, SARIF, JSON, and stdio MCP server mode.",
+  "license": "MIT",
   "type": "module",
   "bin": {
-    "toolshield-audit": "./bin/toolshield-audit.mjs"
+    "toolshield-audit": "bin/toolshield-audit.mjs"
   },
-  "license": "MIT",
+  "files": [
+    "bin/",
+    "src/",
+    "README.md",
+    "LICENSE",
+    "server.json"
+  ],
   "keywords": [
     "mcp",
     "model-context-protocol",
     "security",
     "audit",
+    "scanner",
     "tool-poisoning",
     "prompt-injection",
-    "sarif"
+    "sarif",
+    "cli",
+    "ai-security"
   ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lazarus426666/toolshield-audit.git"
+  },
+  "homepage": "https://app.toolshield-audit.workers.dev",
+  "bugs": {
+    "url": "https://github.com/lazarus426666/toolshield-audit/issues"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "mcpName": "io.github.lazarus426666/toolshield-audit",
   "scripts": {
     "test": "node --test tests/*.test.mjs"
   }

@@ -1,6 +1,6 @@
 const APP_URL = 'https://app.toolshield-audit.workers.dev';
 const CANONICAL = `${APP_URL}/`;
-const VERSION = '1.5.0';
+const VERSION = '1.5.1';
 const REMOTE_MCP_URL = `${APP_URL}/mcp`;
 const ACTIONS_SAMPLE = `name: ci\non:\n  pull_request_target:\n    branches: [main]\npermissions: write-all\njobs:\n  audit:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: tj-actions/changed-files@v4\n      - run: echo "${'${{ github.event.pull_request.title }}'}" | bash\n`;
 const RULES_CLEAN = `version: 1\nname: Clean rules\n`;

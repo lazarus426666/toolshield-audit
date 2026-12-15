@@ -1,12 +1,23 @@
 # ToolShield Audit
 
-[![Release v1.4.0](https://img.shields.io/badge/release-v1.4.0-blue)](https://github.com/lazarus426666/toolshield-audit/releases/tag/v1.4.0)
+[![Release v1.5.1](https://img.shields.io/badge/release-v1.5.1-blue)](https://github.com/lazarus426666/toolshield-audit/releases/tag/v1.5.1)
 [![MIT License](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
-[![Live Web Scanner](https://img.shields.io/badge/live-web%20scanner-https%3A%2F%2Fapp.toolshield-audit.workers.dev-brightgreen)](https://app.toolshield-audit.workers.dev/audit/lazarus426666/toolshield-audit)
+[![Live Web Scanner](https://img.shields.io/badge/live-web%20scanner-https%3A%2F%2Fapp.toolshield-audit.workers.dev-brightgreen)](https://app.toolshield-audit.workers.dev)
 
 ToolShield Audit provides deterministic MCP tool scanning, AI rules scanning, one-click public GitHub repo scanning, and a live remote MCP server.
 
-## Remote MCP
+## Quickstart
+
+```bash
+npx -y toolshield-audit ./manifest.json
+npx -y toolshield-audit --mcp
+```
+
+Remote MCP URL:
+
+```text
+https://app.toolshield-audit.workers.dev/mcp
+```
 
 One-line config snippet:
 
@@ -31,7 +42,7 @@ Open the live scanner at:
 https://app.toolshield-audit.workers.dev
 
 
-## v1.5.0 endpoints
+## v1.5.1 endpoints
 - `/actions`
 - `/guides/github-actions-security` and `/guides/github-actions-supply-chain`
 - `/api/scan-actions`
