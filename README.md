@@ -9,8 +9,8 @@ ToolShield Audit provides deterministic MCP tool scanning, AI rules scanning, on
 ## Quickstart
 
 ```bash
-npx -y toolshield-audit ./manifest.json
-npx -y toolshield-audit --mcp
+npx github:lazarus426666/toolshield-audit ./manifest.json
+npx github:lazarus426666/toolshield-audit --mcp
 ```
 
 Remote MCP URL:
@@ -40,7 +40,6 @@ It validates `owner/repo`, fetches only allowlisted files from `raw.githubuserco
 Open the live scanner at:
 
 https://app.toolshield-audit.workers.dev
-
 
 ## v1.5.1 endpoints
 - `/actions`
