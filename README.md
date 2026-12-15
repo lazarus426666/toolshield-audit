@@ -1,69 +1,71 @@
 # ToolShield Audit
 
-ToolShield Audit is a zero-dependency static scanner for MCP manifests and client config files. It catches MCP Tool Poisoning, hidden instruction injection, schema shadow/rug-pull risks, credential exfiltration sinks, overly broad FS/shell permissions, and cross-client interoperability bugs across Claude, Cursor, Windsurf, and OpenAI.
+ToolShield Audit scans MCP manifests and tool specs for prompt injection, tool poisoning, schema breakage, and risky transport or execution patterns.
 
-**Live Web Scanner:** https://app.toolshield-audit.workers.dev
+## CLI
 
-## What you get
-- Fast open-core static audit in your terminal or CI
-- SARIF for GitHub Code Scanning
-- Clear findings with severity and remediation hints
-- Public web scanner for instant review
-- Paid Deep AI Threat Modeling & Remediation Report for a fuller analysis
+```bash
+node bin/toolshield-audit.mjs path/to/manifest.json --format markdown
+node bin/toolshield-audit.mjs path/to/manifest.json --format json
+node bin/toolshield-audit.mjs path/to/manifest.json --format sarif
+node bin/toolshield-audit.mjs path/to/manifest.json --fail-on critical
+```
 
-## Quickstart
-### Web UI
-Upload your MCP manifest or paste config at:
+Install globally:
+
+```bash
+npm i -g toolshield-audit
+```
+
+## MCP Server
+
+Start the Model Context Protocol server over stdio:
+
+```bash
+toolshield-audit --mcp
+```
+
+### Claude Desktop
+
+```bash
+claude mcp add toolshield-audit -- toolshield-audit --mcp
+```
+
+### mcpServers JSON
+
+```json
+{
+  "mcpServers": {
+    "toolshield-audit": {
+      "command": "toolshield-audit",
+      "args": ["--mcp"]
+    }
+  }
+}
+```
+
+Supported MCP tools:
+
+- `audit_mcp_manifest` — accepts `manifest` as an object or JSON string, plus optional `format` (`json`, `markdown`, `sarif`)
+- `audit_mcp_file` — accepts `filePath` pointing to a local JSON file, plus optional `format`
+
+## Live Web Scanner
+
+Open the live scanner at:
+
 https://app.toolshield-audit.workers.dev
 
-### CLI
-```bash
-npx toolshield-audit path/to/mcp.json
-node bin/toolshield-audit.mjs path/to/mcp.json --format json
-node bin/toolshield-audit.mjs path/to/mcp.json --format sarif > toolshield-audit.sarif
-```
+It includes an instant free paste-and-scan UI and one-click checkout entry points for the Deep AI Audit Report and Team 5-Pack.
 
-### GitHub Code Scanning
-Upload the SARIF file in your workflow or Actions job to surface findings in Security > Code scanning.
+## Web endpoints
 
-### GitHub Action snippet
-```yaml
-name: toolshield-audit
-on: [push, pull_request]
-jobs:
-  audit:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - run: node bin/toolshield-audit.mjs path/to/mcp.json --format sarif > toolshield-audit.sarif
-      - uses: github/codeql-action/upload-sarif@v3
-        with:
-          sarif_file: toolshield-audit.sarif
-```
+- `GET /` landing page
+- `POST /api/scan` free scan API
+- `POST /api/checkout` Stripe Checkout initiation
+- `POST /api/redeem` pack redemption
+- `GET /api/health` health check
+- `GET /report` report view
 
-## Free open-source scanner vs paid deep report
-- **Free:** static scanner, CLI, JSON/Markdown/SARIF output
-- **Paid:** Deep AI Threat Modeling & Remediation Report
-  - Single audit: **$19**
-  - 5-pack: **$49**
-  - Buy at: https://app.toolshield-audit.workers.dev
+## Deterministic rules
 
-## Install
-```bash
-npm install -g toolshield-audit
-```
-
-## Output formats
-- `json`
-- `markdown`
-- `sarif`
-
-## Notes
-- Exits non-zero when high or critical findings are present, making it suitable for CI/CD gates.
-- Supports local MCP JSON manifests and Claude Desktop / Cursor `mcp.json` files.
-
-## License
-MIT
+The scanner runs 25 deterministic rules and returns a Risk Score, Grade, compatibility flags, and structured findings.

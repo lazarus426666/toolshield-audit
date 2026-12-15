@@ -1,0 +1,33 @@
+name: ToolShield Audit
+
+description: Zero-dependency MCP and config scanner with SARIF, JSON, and Markdown output.
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  file:
+    description: Path to the file to scan.
+    required: true
+  fail-on:
+    description: Minimum severity that fails the action.
+    required: false
+    default: high
+  format:
+    description: Output format.
+    required: false
+    default: sarif
+  sarif-file:
+    description: SARIF output file path.
+    required: false
+    default: toolshield.sarif
+  comment:
+    description: Optional comment to include in output metadata.
+    required: false
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        node "${{ github.action_path }}/bin/toolshield-audit.mjs" "${{ inputs.file }}" --fail-on "${{ inputs.fail-on }}" --format "${{ inputs.format }}" --sarif-file "${{ inputs.sarif-file }}"${{ inputs.comment && format(' --comment "{0}"', inputs.comment) || '' }}
