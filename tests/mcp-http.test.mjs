@@ -19,7 +19,7 @@ test('POST /mcp initialize echoes supported protocol version', async () => {
   assert.equal(res.headers.get('MCP-Protocol-Version'), '2025-06-18');
   const data = await res.json();
   assert.equal(data.result.protocolVersion, '2025-06-18');
-  assert.equal(data.result.serverInfo.version, '1.5.1');
+  assert.equal(data.result.serverInfo.version, '1.6.0');
 });
 
 test('POST /mcp notifications/initialized returns 202 empty body', async () => {
@@ -58,10 +58,10 @@ test('POST /api/scan-repo validates input', async () => {
   assert.match(data.error, /Invalid repo/);
 });
 
-test('GET /api/health returns version 1.5.1 and stats', async () => {
+test('GET /api/health returns version 1.6.0 and stats', async () => {
   const env = { AUDIT_KV: { async get(){ return null; }, async put(){} } };
   const res = await handleRequest(req('/api/health'), env);
   const data = await res.json();
-  assert.equal(data.version, '1.5.1');
+  assert.equal(data.version, '1.6.0');
   assert.equal(data.actions_scans, 0);
 });
