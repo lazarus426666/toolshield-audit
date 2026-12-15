@@ -1,0 +1,4 @@
+#!/usr/bin/env node
+import fs from 'node:fs';
+import { scanInput, toMarkdown, toSarif } from '../src/scanner.js';
+const args=process.argv.slice(2); const file=args[0]; if(!file){console.error('Usage: node cli/toolshield.mjs <file> [--format text|json|markdown|sarif] [--fail-on critical|high|medium]'); process.exit(1);} const format=(args[args.indexOf('--format')+1]||'text'); const failOn=(args[args.indexOf('--fail-on')+1]||''); const input=fs.readFileSync(file,'utf8'); const report=scanInput(input); const out=format==='json'?JSON.stringify(report,null,2):format==='markdown'?toMarkdown(report):format==='sarif'?JSON.stringify(toSarif(report),null,2):`${report.grade} ${report.score}\n${report.summary}\n${report.findings.map(f=>`${f.id} ${f.severity} ${f.title}`).join('\n')}`; process.stdout.write(out+'\n'); if(failOn){const order={critical:4,high:3,medium:2,low:1}; if(report.findings.some(f=>order[f.severity]>=order[failOn])) process.exit(2);} 

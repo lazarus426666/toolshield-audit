@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+
+const cwd = '/srv/workspace/toolshield-audit';
+
+test('cli prints markdown and exits non-zero on high findings', () => {
+  const bad = spawnSync('node', ['bin/toolshield-audit.mjs', 'examples/vulnerable-mcp.json', '--format', 'markdown'], { cwd, encoding: 'utf8' });
+  assert.equal(bad.status, 2);
+  assert.match(bad.stdout, /ToolShield Audit Report/);
+  assert.match(bad.stderr, /app\.toolshield-audit\.workers\.dev/);
+});
+
+test('cli can emit sarif json', () => {
+  const ok = spawnSync('node', ['bin/toolshield-audit.mjs', 'examples/hardened-mcp.json', '--format', 'sarif'], { cwd, encoding: 'utf8' });
+  assert.equal(ok.status, 0);
+  const sarif = JSON.parse(ok.stdout);
+  assert.equal(sarif.version, '2.1.0');
+  assert.ok(Array.isArray(sarif.runs));
+});
+
+test('cli can emit json', () => {
+  const ok = spawnSync('node', ['bin/toolshield-audit.mjs', 'examples/hardened-mcp.json', '--format', 'json'], { cwd, encoding: 'utf8' });
+  assert.equal(ok.status, 0);
+  const report = JSON.parse(ok.stdout);
+  assert.equal(typeof report.score, 'number');
+});

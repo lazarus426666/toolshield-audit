@@ -1,0 +1,21 @@
+{
+  "name": "toolshield-audit",
+  "version": "1.0.0",
+  "type": "module",
+  "bin": {
+    "toolshield-audit": "./bin/toolshield-audit.mjs"
+  },
+  "license": "MIT",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "security",
+    "audit",
+    "tool-poisoning",
+    "prompt-injection",
+    "sarif"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}

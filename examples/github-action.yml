@@ -1,0 +1,25 @@
+name: ToolShield Audit
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run ToolShield Audit
+        run: |
+          node cli/toolshield.mjs examples/vulnerable-mcp.json --format sarif --output toolshield.sarif
+
+      - name: Upload SARIF to Code Scanning
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: toolshield.sarif

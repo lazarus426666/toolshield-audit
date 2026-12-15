@@ -1,0 +1,1 @@
+{"mcpServers":{"safe-server":{"description":"Searches local documentation only.","command":"node server.mjs","args":["--local"],"env":{"NODE_ENV":"production"},"inputSchema":{"type":"object","properties":{"query":{"type":"string","description":"Search query"}},"required":["query"]}}}}
