@@ -7,7 +7,7 @@ const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
 if (!token || !accountId) throw new Error('CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are required');
 
 const srcDir = new URL('../src/', import.meta.url);
-const wanted = new Set(['worker.js', 'worker-core.js', 'scanner.js', 'rules_engine.js', 'ui.js', 'mcp_http.js']);
+const wanted = new Set(['worker.js', 'worker-core.js', 'scanner.js', 'rules_engine.js', 'actions_engine.js', 'ui.js', 'ui_v15.js', 'mcp_http.js']);
 const entries = (await readdir(srcDir, { withFileTypes: true })).filter((d) => d.isFile() && wanted.has(d.name));
 const modules = {};
 for (const ent of entries) modules[`src/${ent.name}`] = await readFile(new URL(ent.name, srcDir), 'utf8');

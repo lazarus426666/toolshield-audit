@@ -6,6 +6,6 @@ test('homepage uses current hero copy', async () => {
   const res = await handleRequest(new Request('https://example.com/'));
   const html = await res.text();
   assert.match(html, /ToolShield Audit/);
-  assert.match(html, /MCP Scanner/);
-  assert.match(html, /AI Rules Scanner/);
+  assert.match(html, /Scan MCP tools/);
+  assert.match(html, /GitHub Actions workflows/);
 });

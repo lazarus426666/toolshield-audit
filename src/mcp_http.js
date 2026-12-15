@@ -1,49 +1,93 @@
 import { scanInput } from './scanner.js';
 import { scanRulesContent } from './rules_engine.js';
+import { scanWorkflowContent } from './actions_engine.js';
 
-export const MCP_VERSION = '1.4.0';
+export const MCP_VERSION = '1.5.0';
 const SUPPORTED_PROTOCOLS = new Set(['2025-03-26', '2025-06-18', '2024-11-05']);
 const DEFAULT_PROTOCOL = '2025-03-26';
 const APP_URL = 'https://app.toolshield-audit.workers.dev';
-const MCP_URL = `${APP_URL}/mcp`;
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
-const DISCOVERY_TOOLS = [
-  {
-    name: 'scan_mcp_tools',
-    description: 'Scan an MCP tools array or JSON string with all 25 ToolShield rules.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        tools_json: { type: 'string', description: 'JSON string containing a tools array or object.' },
-        tools: { type: 'array', description: 'Parsed tools array to scan.' }
-      }
-    }
-  },
-  {
-    name: 'scan_agent_rules',
-    description: 'Scan AI agent rules files with all 20 ARL rules.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        content: { type: 'string', description: 'Rules file content.' },
-        filename: { type: 'string', description: 'Optional rules filename.' }
-      },
-      required: ['content']
-    }
-  },
-  {
-    name: 'audit_github_repo',
-    description: 'Fetch key public AI rules and MCP config files from a GitHub repo and scan them.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        repo: { type: 'string', description: 'GitHub repo as owner/repo or full GitHub URL.' }
-      },
-      required: ['repo']
-    }
-  }
-];
+const IDENT_RE = /^[A-Za-z0-9_.-]{1,100}$/;
 const REPO_FILES = ['.cursorrules', 'AGENTS.md', 'CLAUDE.md', '.github/copilot-instructions.md', '.windsurfrules', 'mcp.json', '.mcp.json', '.cursor/mcp.json'];
+const WORKFLOW_API_LIMIT = 10;
+
+const MODE_CONFIG = {
+  all: {
+    name: 'ToolShield Audit',
+    slug: 'mcp',
+    version: '1.5.0',
+    endpoint: `${APP_URL}/mcp`,
+    serverInfoName: 'toolshield-audit',
+    tools: [
+      {
+        name: 'audit_mcp_tools',
+        description: 'Scan an MCP tools array or JSON string with deterministic MCP security rules.',
+        inputSchema: { type: 'object', properties: { tools_json: { type: 'string' }, tools: { type: 'array' } } },
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+      },
+      {
+        name: 'audit_agent_rules',
+        description: 'Scan AI agent rules files with deterministic agent-rules checks.',
+        inputSchema: { type: 'object', properties: { content: { type: 'string' }, filename: { type: 'string' } }, required: ['content'] },
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+      },
+      {
+        name: 'audit_github_actions',
+        description: 'Scan GitHub Actions workflow YAML for supply-chain and pinning risks.',
+        inputSchema: { type: 'object', properties: { yaml: { type: 'string' }, filename: { type: 'string' } }, required: ['yaml'] },
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+      },
+      {
+        name: 'audit_github_repo',
+        description: 'Fetch and scan allowlisted public files from a GitHub repo.',
+        inputSchema: { type: 'object', properties: { repo: { type: 'string' } }, required: ['repo'] },
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }
+      }
+    ]
+  },
+  rules: {
+    name: 'agent-rules-lint',
+    slug: 'rules',
+    version: '1.1.0',
+    endpoint: `${APP_URL}/mcp/rules`,
+    serverInfoName: 'agent-rules-lint',
+    tools: [
+      {
+        name: 'audit_agent_rules',
+        description: 'Scan AI agent rules files with deterministic agent-rules checks.',
+        inputSchema: { type: 'object', properties: { content: { type: 'string' }, filename: { type: 'string' } }, required: ['content'] },
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+      },
+      {
+        name: 'audit_github_repo',
+        description: 'Fetch and scan allowlisted public rules files from a GitHub repo.',
+        inputSchema: { type: 'object', properties: { repo: { type: 'string' } }, required: ['repo'] },
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }
+      }
+    ]
+  },
+  actions: {
+    name: 'actions-audit',
+    slug: 'actions',
+    version: '1.1.0',
+    endpoint: `${APP_URL}/mcp/actions`,
+    serverInfoName: 'actions-audit',
+    tools: [
+      {
+        name: 'audit_github_actions',
+        description: 'Scan GitHub Actions workflow YAML for supply-chain and pinning risks.',
+        inputSchema: { type: 'object', properties: { yaml: { type: 'string' }, filename: { type: 'string' } }, required: ['yaml'] },
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+      },
+      {
+        name: 'audit_github_repo',
+        description: 'Fetch and scan allowlisted public GitHub Actions workflow files from a GitHub repo.',
+        inputSchema: { type: 'object', properties: { repo: { type: 'string' } }, required: ['repo'] },
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }
+      }
+    ]
+  }
+};
 
 function corsHeaders() {
   return {
@@ -88,11 +132,15 @@ function normalizeRepo(input) {
   return REPO_RE.test(repo) ? repo : null;
 }
 
-async function safeFetch(url, timeoutMs = 5000) {
+function validOwnerRepo(owner, repo) {
+  return IDENT_RE.test(owner || '') && IDENT_RE.test(repo || '');
+}
+
+async function safeFetch(url, timeoutMs = 5000, headers = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, { signal: controller.signal, headers: { 'user-agent': 'toolshield-audit/1.4.0' } });
+    return await fetch(url, { signal: controller.signal, headers: { 'user-agent': 'toolshield-audit/1.5.0', ...headers } });
   } finally {
     clearTimeout(timer);
   }
@@ -107,9 +155,20 @@ async function fetchRepoFiles(repo) {
       const url = `https://raw.githubusercontent.com/${owner}/${name}/${branch}/${path}`;
       const res = await safeFetch(url, 4000).catch(() => null);
       if (res && res.ok) {
-        const text = await res.text();
-        files.push({ path, branch, url, content: text });
+        files.push({ path, branch, url, content: await res.text(), kind: /mcp\.json$/i.test(path) ? 'mcp' : 'rules' });
         found = true;
+      }
+    }
+    const wfRes = await safeFetch(`https://api.github.com/repos/${owner}/${name}/contents/.github/workflows?ref=${branch}`, 5000, { accept: 'application/vnd.github+json' }).catch(() => null);
+    if (wfRes && wfRes.ok) {
+      const listing = await wfRes.json().catch(() => []);
+      for (const item of Array.isArray(listing) ? listing.slice(0, WORKFLOW_API_LIMIT) : []) {
+        if (!item?.name || !/\.ya?ml$/i.test(item.name) || !item.download_url) continue;
+        const res = await safeFetch(item.download_url, 4000).catch(() => null);
+        if (res && res.ok) {
+          files.push({ path: `.github/workflows/${item.name}`, branch, url: item.download_url, content: await res.text(), kind: 'actions' });
+          found = true;
+        }
       }
     }
     if (found) return { branch, files };
@@ -123,38 +182,54 @@ function summarizeFindings(findings) {
   return counts;
 }
 
+function remediationUrl(scanType) {
+  return `${APP_URL}/${scanType === 'rules' ? 'rules' : scanType === 'actions' ? 'actions' : ''}`.replace(/\/$/, '') || APP_URL;
+}
+
+function withRemediation(scanType, result) {
+  const findingsCount = Array.isArray(result.findings) ? result.findings.length : 0;
+  return findingsCount > 0 ? { ...result, remediation_url: remediationUrl(scanType) } : result;
+}
+
 function mergeReports(repo, fetched) {
   const findings = [];
   let totalScore = 100;
   const filesScanned = [];
+  const scanned = { mcp: 0, rules: 0, actions: 0 };
   for (const file of fetched.files) {
     filesScanned.push(file.path);
-    if (/mcp\.json$/i.test(file.path)) {
-      const report = scanInput(file.content);
-      totalScore = Math.min(totalScore, report.score);
-      findings.push(...report.findings.map((f) => ({ ...f, file: file.path, message: f.title || f.message })));
+    let report;
+    if (file.kind === 'mcp') {
+      scanned.mcp += 1;
+      report = scanInput(file.content);
+      findings.push(...report.findings.map((f) => ({ ...f, file: file.path, message: f.title || f.message, scan_type: 'mcp' })));
+    } else if (file.kind === 'actions') {
+      scanned.actions += 1;
+      report = scanWorkflowContent(file.content, file.path);
+      findings.push(...report.findings.map((f) => ({ ...f, file: file.path, scan_type: 'actions' })));
     } else {
-      const report = scanRulesContent(file.content, file.path);
-      totalScore = Math.min(totalScore, report.score);
-      findings.push(...report.findings.map((f) => ({ ...f, file: file.path })));
+      scanned.rules += 1;
+      report = scanRulesContent(file.content, file.path);
+      findings.push(...report.findings.map((f) => ({ ...f, file: file.path, scan_type: 'rules' })));
     }
+    totalScore = Math.min(totalScore, report.score);
   }
   const score = fetched.files.length ? Math.max(0, totalScore - Math.max(0, findings.length - 5)) : 100;
   const grade = score >= 90 ? 'A' : score >= 80 ? 'B' : score >= 70 ? 'C' : score >= 60 ? 'D' : score >= 50 ? 'E' : 'F';
-  return {
+  return withRemediation('repo', {
     ok: true,
     repo,
     branch: fetched.branch,
     score,
     grade,
-    summary: fetched.files.length ? `${findings.length} finding(s) across ${fetched.files.length} discovered file(s).` : 'No allowlisted AI rules or MCP config files found.',
+    summary: fetched.files.length ? `${findings.length} finding(s) across ${fetched.files.length} discovered file(s).` : 'No allowlisted AI rules, MCP config files, or workflows found.',
     findings,
     severity_counts: summarizeFindings(findings),
     files_scanned: filesScanned,
+    scan_breakdown: scanned,
     scanId: `repo_${repo.replace(/[^A-Za-z0-9_.-]/g, '_')}`,
-    scan_type: 'repo',
-    upgrade_url: `${APP_URL}?upgrade=deep-ai-audit`
-  };
+    scan_type: 'repo'
+  });
 }
 
 async function incrementKv(env, key) {
@@ -172,24 +247,26 @@ export async function runRepoAudit(repoInput) {
   return mergeReports(repo, fetched);
 }
 
-export function getMcpDiscovery() {
+export function getMcpDiscovery(mode = 'all') {
+  const cfg = MODE_CONFIG[mode] || MODE_CONFIG.all;
   return {
-    name: 'toolshield-audit',
-    version: MCP_VERSION,
+    name: cfg.name,
+    version: cfg.version,
     transport: 'streamable-http',
-    endpoint: MCP_URL,
-    tools: DISCOVERY_TOOLS,
+    endpoint: cfg.endpoint,
+    tools: cfg.tools,
     usage: {
-      claude_desktop: { mcpServers: { 'toolshield-audit': { url: MCP_URL } } },
-      cursor: { mcpServers: { 'toolshield-audit': { url: MCP_URL } } },
-      vscode: { mcpServers: { 'toolshield-audit': { url: MCP_URL } } }
+      claude_desktop: { mcpServers: { [cfg.serverInfoName]: { url: cfg.endpoint } } },
+      cursor: { mcpServers: { [cfg.serverInfoName]: { url: cfg.endpoint } } },
+      vscode: { mcpServers: { [cfg.serverInfoName]: { url: cfg.endpoint } } }
     }
   };
 }
 
-export async function handleMcpRequest(request, env = {}) {
+export async function handleMcpRequest(request, env = {}, mode = 'all') {
+  const cfg = MODE_CONFIG[mode] || MODE_CONFIG.all;
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: responseHeaders() });
-  if (request.method === 'GET') return new Response(JSON.stringify(getMcpDiscovery()), { status: 200, headers: responseHeaders() });
+  if (request.method === 'GET') return new Response(JSON.stringify(getMcpDiscovery(mode)), { status: 200, headers: responseHeaders() });
   if (request.method !== 'POST') return new Response(JSON.stringify({ error: 'Method not allowed' }), { status: 405, headers: responseHeaders() });
 
   let payload;
@@ -205,33 +282,35 @@ export async function handleMcpRequest(request, env = {}) {
 
   if (!method) return jsonRpcError(id, -32600, 'Invalid Request', protocolVersion, 400);
   if (id === undefined) return new Response(null, { status: 202, headers: responseHeaders({ 'MCP-Protocol-Version': protocolVersion }) });
-
-  if (method === 'initialize') {
-    return jsonRpcResult(id, { protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'toolshield-audit', version: MCP_VERSION } }, protocolVersion, 200);
-  }
+  if (method === 'initialize') return jsonRpcResult(id, { protocolVersion, capabilities: { tools: {} }, serverInfo: { name: cfg.serverInfoName, version: cfg.version } }, protocolVersion, 200);
   if (method === 'ping') return jsonRpcResult(id, {}, protocolVersion, 200);
-  if (method === 'tools/list') return jsonRpcResult(id, { tools: DISCOVERY_TOOLS }, protocolVersion, 200);
-  if (method === 'tools/call') {
-    const name = payload?.params?.name;
-    const args = payload?.params?.arguments || {};
-    let result;
-    if (name === 'scan_mcp_tools') {
-      const source = Array.isArray(args.tools) ? args.tools : (typeof args.tools_json === 'string' ? args.tools_json : JSON.stringify({ tools: [] }));
-      const report = scanInput(source);
-      result = { ok: true, tool: name, score: report.score, grade: report.grade, findings: report.findings, summary: report.summary, upgrade_url: APP_URL, cta: '$19 Deep AI Remediation available at https://app.toolshield-audit.workers.dev' };
-    } else if (name === 'scan_agent_rules') {
-      const report = scanRulesContent(String(args.content || ''), args.filename || '.cursorrules');
-      result = { ok: true, tool: name, score: report.score, grade: report.grade, findings: report.findings, summary: report.summary, upgrade_url: `${APP_URL}/rules`, cta: '$19 Deep AI Remediation available at https://app.toolshield-audit.workers.dev/rules' };
-    } else if (name === 'audit_github_repo') {
-      const repoReport = await runRepoAudit(args.repo);
-      if (!repoReport.ok) return jsonRpcError(id, -32602, repoReport.error, protocolVersion, 400);
-      result = { ...repoReport, tool: name, cta: '$19 Deep AI Audit available at https://app.toolshield-audit.workers.dev' };
-    } else {
-      return jsonRpcError(id, -32601, 'Tool not found', protocolVersion, 404);
-    }
-    await incrementKv(env, 'stats:mcp_calls');
-    return jsonRpcResult(id, { content: [{ type: 'text', text: JSON.stringify(result) }] }, protocolVersion, 200);
-  }
+  if (method === 'tools/list') return jsonRpcResult(id, { tools: cfg.tools }, protocolVersion, 200);
   if (method === 'notifications/initialized') return new Response(null, { status: 202, headers: responseHeaders({ 'MCP-Protocol-Version': protocolVersion }) });
-  return jsonRpcError(id, -32601, 'Method not found', protocolVersion, 404);
+  if (method !== 'tools/call') return jsonRpcError(id, -32601, 'Method not found', protocolVersion, 404);
+
+  const name = payload?.params?.name;
+  const args = payload?.params?.arguments || {};
+  if (!cfg.tools.some((tool) => tool.name === name)) return jsonRpcError(id, -32601, 'Tool not found', protocolVersion, 404);
+
+  let result;
+  if (name === 'audit_mcp_tools') {
+    const source = Array.isArray(args.tools) ? args.tools : (typeof args.tools_json === 'string' ? args.tools_json : JSON.stringify({ tools: [] }));
+    const report = scanInput(source);
+    result = withRemediation('mcp', { ok: true, tool: name, score: report.score, grade: report.grade, findings: report.findings, summary: report.summary });
+  } else if (name === 'audit_agent_rules') {
+    const report = scanRulesContent(String(args.content || ''), args.filename || '.cursorrules');
+    result = withRemediation('rules', { ok: true, tool: name, score: report.score, grade: report.grade, findings: report.findings, summary: report.summary });
+  } else if (name === 'audit_github_actions') {
+    const report = scanWorkflowContent(String(args.yaml || ''), args.filename || 'workflow.yml');
+    result = withRemediation('actions', { ok: true, tool: name, score: report.score, grade: report.grade, findings: report.findings, summary: report.summary });
+  } else if (name === 'audit_github_repo') {
+    const repoReport = await runRepoAudit(args.repo);
+    if (!repoReport.ok) return jsonRpcError(id, -32602, repoReport.error, protocolVersion, 400);
+    result = repoReport;
+  }
+
+  await incrementKv(env, 'stats:mcp_calls');
+  return jsonRpcResult(id, { content: [{ type: 'text', text: JSON.stringify(result) }] }, protocolVersion, 200);
 }
+
+export { validOwnerRepo };

@@ -54,7 +54,7 @@ test('rules, guides, health, and sitemap pages are present', async () => {
   const env = makeEnv();
   let res = await handleRequest(new Request('https://x/api/health'), env);
   assert.equal(res.status, 200);
-  assert.equal((await res.json()).version, '1.4.0');
+  assert.equal((await res.json()).version, '1.5.0');
   res = await handleRequest(new Request('https://x/rules'), env);
   assert.equal(res.status, 200);
   assert.match(await res.text(), /AgentRulesLint Web Scanner/);
@@ -63,7 +63,7 @@ test('rules, guides, health, and sitemap pages are present', async () => {
   assert.match(await res.text(), /MCP Tool Poisoning Guide/);
   res = await handleRequest(new Request('https://x/guides/cursorrules-security'), env);
   assert.equal(res.status, 200);
-  assert.match(await res.text(), /Cursor Rules Security Guide/);
+  assert.match(await res.text(), /Rules Security Guide/);
   res = await handleRequest(new Request('https://x/sitemap.xml'), env);
   const xml = await res.text();
   assert.match(xml, /\/rules/);
