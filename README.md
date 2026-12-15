@@ -1,6 +1,43 @@
 # ToolShield Audit
 
+[![Release v1.1.0](https://img.shields.io/badge/release-v1.1.0-blue)](https://github.com/lazarus426666/toolshield-audit/releases/tag/v1.1.0)
+[![MIT License](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
+[![Live Web Scanner](https://img.shields.io/badge/live-web%20scanner-https%3A%2F%2Fapp.toolshield-audit.workers.dev-brightgreen)](https://app.toolshield-audit.workers.dev)
+
 ToolShield Audit scans MCP manifests and tool specs for prompt injection, tool poisoning, schema breakage, and risky transport or execution patterns.
+
+## GitHub Action
+
+Use the action to scan a file and upload SARIF to GitHub Code Scanning:
+
+```yaml
+name: ToolShield Audit
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run ToolShield Audit
+        uses: lazarus426666/toolshield-audit@v1.1.0
+        with:
+          file: path/to/manifest.json
+          fail-on: high
+          format: sarif
+          sarif-file: toolshield.sarif
+      - name: Upload SARIF
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: toolshield.sarif
+```
 
 ## CLI
 
@@ -69,3 +106,9 @@ It includes an instant free paste-and-scan UI and one-click checkout entry point
 ## Deterministic rules
 
 The scanner runs 25 deterministic rules and returns a Risk Score, Grade, compatibility flags, and structured findings.
+
+## Pricing
+
+- Free scan: instant web scan
+- Deep AI Audit Report: paid report add-on
+- Team 5-Pack: team pricing for shared usage
