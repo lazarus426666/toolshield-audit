@@ -37,7 +37,7 @@ async function runMcp() {
 }
 function mcpResponse(id, result, error) { return error ? { jsonrpc: '2.0', id, error } : { jsonrpc: '2.0', id, result }; }
 async function handleMcp(msg) {
-  if (msg.method === 'initialize') return mcpResponse(msg.id, { protocolVersion: '2024-11-05', serverInfo: { name: 'toolshield-audit', version: '1.5.1' }, capabilities: { tools: {} } });
+  if (msg.method === 'initialize') return mcpResponse(msg.id, { protocolVersion: '2024-11-05', serverInfo: { name: 'toolshield-audit', version: '1.6.0' }, capabilities: { tools: {} } });
   if (msg.method === 'notifications/initialized' || msg.method === 'ping') return null;
   if (msg.method === 'shutdown') { process.stdout.end(); return mcpResponse(msg.id, {}); }
   if (msg.method === 'tools/list') return mcpResponse(msg.id, { tools: [{ name: 'audit_mcp_manifest', description: 'Audit an MCP manifest with 25 deterministic rules.', inputSchema: { type: 'object', properties: { manifest: { description: 'Manifest object or JSON string', oneOf: [{ type: 'object' }, { type: 'string' }] }, format: { type: 'string', enum: ['json', 'markdown', 'sarif'], default: 'json' } }, required: ['manifest'] } }, { name: 'audit_mcp_file', description: 'Audit a local JSON manifest file with 25 deterministic rules.', inputSchema: { type: 'object', properties: { filePath: { type: 'string', description: 'Local JSON file path' }, format: { type: 'string', enum: ['json', 'markdown', 'sarif'], default: 'json' } }, required: ['filePath'] } }] });
