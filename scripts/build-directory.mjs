@@ -6,6 +6,7 @@ import { scanWorkflowContent } from '../src/actions_engine.js';
 import { auditText } from '../src/docker-audit.js';
 
 const REPOS = [
+  ['modelcontextprotocol','servers'],['modelcontextprotocol','typescript-sdk'],['modelcontextprotocol','python-sdk'],['modelcontextprotocol','javascript-sdk'],['modelcontextprotocol','specification'],['modelcontextprotocol','docs'],['modelcontextprotocol','inspector'],['modelcontextprotocol','python-sdk-examples'],['modelcontextprotocol','rust-sdk'],['modelcontextprotocol','dotnet-sdk'],
   ['modelcontextprotocol','servers'],
   ['modelcontextprotocol','typescript-sdk'],
   ['modelcontextprotocol','python-sdk'],
@@ -35,7 +36,7 @@ const REPOS = [
   ['vercel','ai'],
   ['mastra-ai','mastra'],
   ['awslabs','mcp'],
-  ['mendableai','firecrawl-mcp-server']
+  ['mendableai','firecrawl-mcp-server'],['microsoft','playwright-mcp'],['github','github-mcp-server'],['cloudflare','mcp-server-cloudflare'],['supabase-community','supabase-mcp'],['stripe','agent-toolkit'],['browserbase','mcp-server-browserbase'],['upstash','context7'],['mark3labs','mcp-go'],['jlowin','fastmcp'],['continuedev','continue'],['cline','cline'],['anthropics','claude-code'],['Aider-AI','aider'],['crewAIInc','crewAI'],['goose-ai','goose'],['openai','openai-agents-js'],['vercel','ai'],['langchain-ai','langgraph'],['qdrant','mcp-server-qdrant'],['chroma-core','chroma-mcp'],['elastic','mcp-server-elasticsearch'],['mistralai','mistral-common'],['linear','linear-mcp'],['notion','notion-mcp'],['sentry','sentry-mcp'],['slackapi','slack-mcp'],['figma','figma-mcp'],['brave','brave-search-mcp'],['puppeteer','puppeteer-mcp'],['apache','airflow-mcp'],['postgresml','postgres-mcp'],['firebase','firebase-mcp'],['cloudinary','cloudinary-mcp'],['airtable','airtable-mcp'],['salesforce','salesforce-mcp'],['atlassian','atlassian-mcp-server'],['docker','mcp-gateway'],['hashicorp','terraform-mcp-server'],['githubnext','github-copilot-cli'],['openhands','openhands'],['roo-code','roo-code'],['cursor','cursor'],['codium-ai','windsurf'],['posthog','mcp'],['pinecone-io','pinecone-mcp'],['tavily-ai','tavily-mcp'],['replicate','replicate-python'],['nomic-ai','gpt4all'],['elevenlabs','elevenlabs-mcp'],['ray-project','ray'],['modal-labs','modal-client'],['figma','plugin-samples'],['github','docs'],['microsoft','semantic-kernel'],['microsoft','autogen'],['langchain-ai','langchain'],['crewai-inc','crewai'],['google-gemini','gemini-cli'],['pydantic','pydantic-ai'],['vercel','ai-sdk'],['twilio','twilio-mcp'],['zapier','zapier-mcp'],['intercom','intercom-mcp'],['asana','asana-mcp'],['mondaycom','monday-mcp'],['trello','trello-mcp'],['clickup','clickup-mcp'],['jira','jira-mcp'],['confluence','confluence-mcp'],['discord','discord-mcp'],['telegramdesktop','tdesktop'],['signalapp','Signal-Desktop'],['obsidianmd','obsidian-api'],['replit','replit'],['huggingface','huggingface_hub'],['databricks','databricks-sdk-py'],['snowflake','snowflake-connector-python'],['redhat-developer','devspaces'],['sourcegraph','cody'],['open-webui','open-webui'],['meta-llama','llama-stack'],['ollama','ollama'],['stackblitz','bolt.new'],['supabase','supabase'],['firebase','firebase-tools'],['apache','superset']
 ];
 const RULE_FILES = ['.cursorrules','CLAUDE.md','AGENTS.md','.github/copilot-instructions.md','.windsurfrules'];
 const MCP_FILES = ['server.json','mcp.json','.mcp.json','.cursor/mcp.json'];
@@ -43,12 +44,12 @@ const DOCKER_FILES = ['Dockerfile','dockerfile','Containerfile','docker-compose.
 const FINDING_WEIGHT = { critical: 25, high: 12, medium: 5, low: 2 };
 
 async function fetchText(url) {
-  const res = await fetch(url, { headers: { 'user-agent': 'toolshield-audit-directory-builder/1.9.1', accept: 'application/vnd.github+json' } });
+  const res = await fetch(url, { headers: { 'user-agent': 'toolshield-audit-directory-builder/1.10.0', accept: 'application/vnd.github+json', ...(process.env.GITHUB_TOKEN ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) } });
   if (!res.ok) return null;
   return res.text();
 }
 async function fetchJson(url) {
-  const res = await fetch(url, { headers: { 'user-agent': 'toolshield-audit-directory-builder/1.9.1', accept: 'application/vnd.github+json' } });
+  const res = await fetch(url, { headers: { 'user-agent': 'toolshield-audit-directory-builder/1.10.0', accept: 'application/vnd.github+json', ...(process.env.GITHUB_TOKEN ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) } });
   if (!res.ok) return null;
   return res.json();
 }
@@ -56,7 +57,7 @@ async function resolveBranch(owner, repo) {
   const meta = await fetchJson(`https://api.github.com/repos/${owner}/${repo}`).catch(() => null);
   if (meta?.default_branch) return meta.default_branch;
   for (const branch of ['main','master']) {
-    const res = await fetch(`https://raw.githubusercontent.com/${owner}/${repo}/${branch}/README.md`, { method: 'HEAD', headers: { 'user-agent': 'toolshield-audit-directory-builder/1.9.1' } }).catch(() => null);
+    const res = await fetch(`https://raw.githubusercontent.com/${owner}/${repo}/${branch}/README.md`, { method: 'HEAD', headers: { 'user-agent': 'toolshield-audit-directory-builder/1.10.0' } }).catch(() => null);
     if (res && res.ok) return branch;
   }
   return null;
@@ -183,10 +184,9 @@ async function buildRepo(owner, repo) {
 }
 
 const audits = [];
-for (const [owner, repo] of REPOS) {
-  const built = await buildRepo(owner, repo).catch(() => null);
-  if (built) audits.push(built);
-}
+const queue = [...REPOS];
+const workers = Array.from({ length: 8 }, async () => { while (queue.length) { const next = queue.shift(); if (!next) continue; const built = await buildRepo(...next).catch(() => null); if (built) audits.push(built); } });
+await Promise.all(workers);
 audits.sort((a,b)=>b.score-a.score || a.repoSlug.localeCompare(b.repoSlug));
 await mkdir(new URL('../src/', import.meta.url), { recursive: true });
 const out = `export const DIRECTORY_GENERATED_AT = ${JSON.stringify(new Date().toISOString())};\nexport const DIRECTORY_AUDITS = ${JSON.stringify(audits)};\n`;

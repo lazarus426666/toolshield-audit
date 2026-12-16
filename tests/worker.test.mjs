@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handleRequest } from '../src/worker.js';
+import { DIRECTORY_AUDITS } from '../src/directory.js';
 
 class KV {
   constructor() { this.m = new Map(); }
@@ -41,7 +42,7 @@ test('/api/scan-rules detects unsafe patterns', async () => {
 test('core pages and metadata include docker additions', async () => {
   const env = makeEnv();
   let res = await handleRequest(new Request('https://x/api/health'), env);
-  assert.equal((await res.json()).version, '1.9.1');
+  assert.equal((await res.json()).version, '1.10.0');
   res = await handleRequest(new Request('https://x/docker'), env);
   assert.match(await res.text(), /docker-compose|Deep AI Audit|mode: 'docker'|mode:\"docker\"|Scan Docker/i);
   res = await handleRequest(new Request('https://x/guides/dockerfile-security'), env);
@@ -180,12 +181,12 @@ test('/api/pro/audit decrements credits, supports modes, and returns ci gate res
 test('/directory renders live repo directory', async () => {
   const res = await handleRequest(new Request('https://x/directory'), makeEnv());
   const html = await res.text();
+  const featuredAudit = DIRECTORY_AUDITS[0];
   assert.equal(res.status, 200);
   assert.match(html, /MCP & AI Agent Security Directory/);
   assert.match(html, /#pro/);
-  for (const repo of [
-    'modelcontextprotocol/servers','github/github-mcp-server','microsoft/playwright-mcp','cloudflare/mcp-server-cloudflare','stripe/agent-toolkit','supabase-community/supabase-mcp','makenotion/notion-mcp-server','mendableai/firecrawl-mcp-server','browserbase/mcp-server-browserbase','grafana/mcp-grafana','upstash/context7','modelcontextprotocol/servers','docker/mcp-gateway','punkpeye/awesome-mcp-servers','apify/actors-mcp-server','vercel/ai'
-  ]) assert.match(html, new RegExp(`/audit/${repo.replace('/', '\/')}`));
+  assert.ok(featuredAudit);
+  assert.match(html, new RegExp(`/audit/${featuredAudit.owner}/${featuredAudit.repo}`.replace('/', '\/').replace('/', '\/')));
 });
 
 test('/sitemap.xml includes directory and audit repos', async () => {

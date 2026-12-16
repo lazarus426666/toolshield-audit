@@ -19,7 +19,7 @@ test('POST /mcp initialize echoes supported protocol version', async () => {
   assert.equal(res.headers.get('MCP-Protocol-Version'), '2025-06-18');
   const data = await res.json();
   assert.equal(data.result.protocolVersion, '2025-06-18');
-  assert.equal(data.result.serverInfo.version, '1.9.1');
+  assert.equal(data.result.serverInfo.version, '1.10.0');
 });
 
 test('POST /mcp notifications/initialized returns 202 empty body', async () => {
@@ -62,7 +62,7 @@ test('GET /api/health returns version 1.7.0 and stats', async () => {
   const env = { AUDIT_KV: { async get(){ return null; }, async put(){} } };
   const res = await handleRequest(req('/api/health'), env);
   const data = await res.json();
-  assert.equal(data.version, '1.9.1');
+  assert.equal(data.version, '1.10.0');
   assert.equal(data.actions_scans, 0);
 });
 
@@ -71,4 +71,28 @@ test('MCP tool responses append remediation_hint for high or critical findings',
   const data = await res.json();
   const parsed = JSON.parse(data.result.content[0].text);
   assert.match(parsed.remediation_hint, /#pro/);
+});
+
+
+test('single_9 checkout tier preserves deep_report metadata', async () => {
+  const env = { STRIPE_RESTRICTED_KEY: 'rk_test_x', STRIPE_PRICE_SINGLE_9: 'price_test_single_9' };
+  const originalFetch = globalThis.fetch;
+  let stripeBody = '';
+  globalThis.fetch = async (url, init = {}) => {
+    assert.equal(String(url), 'https://api.stripe.com/v1/checkout/sessions');
+    stripeBody = String(init.body || '');
+    return new Response(JSON.stringify({ id: 'cs_test_single9', url: 'https://stripe.test/checkout/cs_test_single9' }), { headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    const res = await handleRequest(req('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tier: 'single_9', scan_type: 'mcp', payload: '{}', projectName: 'x' }) }), env);
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.session_id, 'cs_test_single9');
+    assert.match(stripeBody, /line_items%5B0%5D%5Bprice%5D=price_test_single_9/);
+    assert.match(stripeBody, /metadata%5Btier%5D=single_9/);
+    assert.match(stripeBody, /metadata%5Bcredits%5D=5/);
+    assert.match(stripeBody, /metadata%5Bmode%5D=deep_report/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

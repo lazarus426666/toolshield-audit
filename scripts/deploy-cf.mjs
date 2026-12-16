@@ -14,6 +14,7 @@ for (const ent of entries) modules[`src/${ent.name}`] = await readFile(new URL(e
 const plainTextBindings = [
   { name: 'STRIPE_PRICE_DEEP_19', type: 'plain_text', text: cfg.stripe_price_deep_19 || 'price_1UmqA4RGqcS2hSAMs8CE8avb' },
   { name: 'STRIPE_PRICE_BUNDLE_49', type: 'plain_text', text: cfg.stripe_price_bundle_49 || 'price_1UmqA5RGqcS2hSAMKi6WYZlI' },
+  { name: 'STRIPE_PRICE_SINGLE_9', type: 'plain_text', text: cfg.stripe_price_single_9 || 'price_1Un7UARGqcS2hSAME9QWZVWd' },
   { name: 'PUBLIC_BASE_URL', type: 'plain_text', text: cfg.public_base_url || 'https://app.toolshield-audit.workers.dev' },
   { name: 'AZURE_MODEL', type: 'plain_text', text: cfg.azure_model || 'gpt-5.4-mini' }
 ];
