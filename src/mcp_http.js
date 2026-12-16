@@ -2,7 +2,7 @@ import { scanInput } from './scanner.js';
 import { scanRulesContent } from './rules_engine.js';
 import { scanWorkflowContent } from './actions_engine.js';
 
-export const MCP_VERSION = '1.7.0';
+export const MCP_VERSION = '1.8.0';
 const SUPPORTED_PROTOCOLS = new Set(['2025-03-26', '2025-06-18', '2024-11-05']);
 const DEFAULT_PROTOCOL = '2025-03-26';
 const APP_URL = 'https://app.toolshield-audit.workers.dev';
@@ -15,7 +15,7 @@ const MODE_CONFIG = {
   all: {
     name: 'ToolShield Audit',
     slug: 'mcp',
-    version: '1.7.0',
+    version: '1.8.0',
     endpoint: `${APP_URL}/mcp`,
     serverInfoName: 'toolshield-audit',
     tools: [
@@ -48,7 +48,7 @@ const MODE_CONFIG = {
   rules: {
     name: 'agent-rules-lint',
     slug: 'rules',
-    version: '1.7.0',
+    version: '1.8.0',
     endpoint: `${APP_URL}/mcp/rules`,
     serverInfoName: 'agent-rules-lint',
     tools: [
@@ -69,7 +69,7 @@ const MODE_CONFIG = {
   actions: {
     name: 'actions-audit',
     slug: 'actions',
-    version: '1.7.0',
+    version: '1.8.0',
     endpoint: `${APP_URL}/mcp/actions`,
     serverInfoName: 'actions-audit',
     tools: [
@@ -140,7 +140,7 @@ async function safeFetch(url, timeoutMs = 5000, headers = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, { signal: controller.signal, headers: { 'user-agent': 'toolshield-audit/1.7.0', ...headers } });
+    return await fetch(url, { signal: controller.signal, headers: { 'user-agent': 'toolshield-audit/1.8.0', ...headers } });
   } finally {
     clearTimeout(timer);
   }
@@ -187,8 +187,10 @@ function remediationUrl(scanType) {
 }
 
 function withRemediation(scanType, result) {
-  const findingsCount = Array.isArray(result.findings) ? result.findings.length : 0;
-  return findingsCount > 0 ? { ...result, remediation_url: remediationUrl(scanType) } : result;
+  const findings = Array.isArray(result.findings) ? result.findings : [];
+  const findingsCount = findings.length;
+  const needsHint = findings.some((finding) => ['high', 'critical'].includes(String(finding.severity || '').toLowerCase()));
+  return findingsCount > 0 ? { ...result, remediation_url: remediationUrl(scanType), ...(needsHint ? { remediation_hint: 'AI-generated fix patches & CI/CD gating: https://app.toolshield-audit.workers.dev/#pro' } : {}) } : result;
 }
 
 function mergeReports(repo, fetched) {

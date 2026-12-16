@@ -1,6 +1,6 @@
 # ToolShield Audit
 
-[![Release v1.5.1](https://img.shields.io/badge/release-v1.5.1-blue)](https://github.com/lazarus426666/toolshield-audit/releases/tag/v1.5.1)
+[![Release v1.8.0](https://img.shields.io/badge/release-v1.8.0-blue)](https://github.com/lazarus426666/toolshield-audit/releases/tag/v1.8.0)
 [![MIT License](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 [![Live Web Scanner](https://img.shields.io/badge/live-web%20scanner-https%3A%2F%2Fapp.toolshield-audit.workers.dev-brightgreen)](https://app.toolshield-audit.workers.dev)
 
@@ -41,10 +41,18 @@ Open the live scanner at:
 
 https://app.toolshield-audit.workers.dev
 
-## v1.5.1 endpoints
+## v1.8.0 endpoints
 - `/actions`
 - `/guides/github-actions-security` and `/guides/github-actions-supply-chain`
 - `/api/scan-actions`
 - `/mcp`, `/mcp/rules`, `/mcp/actions`
 - `/audit/:owner/:repo`
 - `/badge/repo/:owner/:repo.svg`
+
+- `/api/pro/activate`
+- `/api/pro/status`
+- `/api/pro/audit`
+
+## Pro CI/CD API Keys
+
+Use `POST /api/checkout` with `tier: "pro_starter"` or `tier: "team_pro"` to buy a Pro API key, then activate it with `GET /api/pro/activate?session_id=...`. Activated keys can call `/api/pro/status` and `/api/pro/audit` for deterministic scans, AI remediation, and CI gating.

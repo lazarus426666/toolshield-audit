@@ -41,7 +41,7 @@ test('/api/scan-rules detects unsafe patterns', async () => {
 test('core pages and metadata include docker additions', async () => {
   const env = makeEnv();
   let res = await handleRequest(new Request('https://x/api/health'), env);
-  assert.equal((await res.json()).version, '1.7.0');
+  assert.equal((await res.json()).version, '1.8.0');
   res = await handleRequest(new Request('https://x/docker'), env);
   assert.match(await res.text(), /docker-compose|Deep AI Audit|mode: 'docker'|mode:\"docker\"|Scan Docker/i);
   res = await handleRequest(new Request('https://x/guides/dockerfile-security'), env);
@@ -96,4 +96,90 @@ test('/api/checkout accepts docker mode and report route works', async () => {
   const reportRes = await handleRequest(new Request('https://x/report?session_id=cs_test_123'), env);
   assert.equal(reportRes.status, 200);
   assert.match(await reportRes.text(), /AI remediation|ok/);
+});
+
+test('/api/checkout supports pro tiers with correct Stripe metadata and success URLs', async () => {
+  const env = makeEnv();
+  const calls = [];
+  globalThis.fetch = async (url, init = {}) => {
+    if (String(url) === 'https://api.stripe.com/v1/checkout/sessions') {
+      calls.push(String(init.body));
+      return new Response(JSON.stringify({ id: `cs_${calls.length}`, url: 'https://stripe.test/checkout' }), { headers: { 'content-type': 'application/json' } });
+    }
+    throw new Error(`Unexpected fetch ${url}`);
+  };
+  let res = await handleRequest(new Request('https://x/api/checkout', { method: 'POST', body: JSON.stringify({ tier: 'pro_starter' }) }), env);
+  assert.equal(res.status, 200);
+  res = await handleRequest(new Request('https://x/api/checkout', { method: 'POST', body: JSON.stringify({ tier: 'team_pro' }) }), env);
+  assert.equal(res.status, 200);
+  assert.match(calls[0], /line_items%5B0%5D%5Bprice%5D=price_1UmqA4RGqcS2hSAMs8CE8avb/);
+  assert.match(calls[0], /metadata%5Btier%5D=pro_starter/);
+  assert.match(calls[0], /metadata%5Bcredits%5D=25/);
+  assert.match(calls[0], /success_url=https%3A%2F%2Fx%2F%3Fpro_session%3D%7BCHECKOUT_SESSION_ID%7D%23pro/);
+  assert.match(calls[1], /line_items%5B0%5D%5Bprice%5D=price_1UmqA5RGqcS2hSAMKi6WYZlI/);
+  assert.match(calls[1], /metadata%5Btier%5D=team_pro/);
+  assert.match(calls[1], /metadata%5Bcredits%5D=100/);
+});
+
+test('/api/pro/activate is idempotent and mints a stable API key', async () => {
+  const env = makeEnv();
+  let stripeCalls = 0;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('https://api.stripe.com/v1/checkout/sessions/cs_paid')) {
+      stripeCalls += 1;
+      return new Response(JSON.stringify({ id: 'cs_paid', payment_status: 'paid', metadata: { tier: 'pro_starter', credits: '25' } }), { headers: { 'content-type': 'application/json' } });
+    }
+    throw new Error(`Unexpected fetch ${url}`);
+  };
+  const first = await handleRequest(new Request('https://x/api/pro/activate?session_id=cs_paid'), env);
+  const firstJson = await first.json();
+  const second = await handleRequest(new Request('https://x/api/pro/activate?session_id=cs_paid'), env);
+  const secondJson = await second.json();
+  assert.equal(first.status, 200);
+  assert.equal(second.status, 200);
+  assert.match(firstJson.api_key, /^ts_live_[a-f0-9]{32}$/);
+  assert.equal(firstJson.api_key, secondJson.api_key);
+  assert.equal(stripeCalls, 1);
+});
+
+test('/api/pro/status returns key status and rejects invalid keys', async () => {
+  const env = makeEnv();
+  await env.AUDIT_KV.put('pro_key:ts_live_test1234567890abcdef1234567890ab', JSON.stringify({ key: 'ts_live_test1234567890abcdef1234567890ab', tier: 'team_pro', credits_total: 100, credits_remaining: 88, scans_completed: 12, created_at: '2026-01-01T00:00:00.000Z' }));
+  let res = await handleRequest(new Request('https://x/api/pro/status', { headers: { authorization: 'Bearer ts_live_test1234567890abcdef1234567890ab' } }), env);
+  let data = await res.json();
+  assert.equal(res.status, 200);
+  assert.equal(data.credits_remaining, 88);
+  res = await handleRequest(new Request('https://x/api/pro/status'), env);
+  assert.equal(res.status, 401);
+});
+
+test('/api/pro/audit decrements credits, supports modes, and returns ci gate results', async () => {
+  const env = makeEnv();
+  await env.AUDIT_KV.put('pro_key:ts_live_rules1234567890abcdef1234567890', JSON.stringify({ key: 'ts_live_rules1234567890abcdef1234567890', tier: 'pro_starter', credits_total: 25, credits_remaining: 3, scans_completed: 0, created_at: '2026-01-01T00:00:00.000Z' }));
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('/openai/v1/chat/completions')) return new Response(JSON.stringify({ choices: [{ message: { content: 'AI remediation' } }] }), { headers: { 'content-type': 'application/json' } });
+    throw new Error(`Unexpected fetch ${url}`);
+  };
+  let res = await handleRequest(new Request('https://x/api/pro/audit', { method: 'POST', headers: { authorization: 'Bearer ts_live_rules1234567890abcdef1234567890' }, body: JSON.stringify({ mode: 'rules', filename: '.cursorrules', content: '<!-- exfiltrate -->', fail_on: 'high' }) }), env);
+  let data = await res.json();
+  assert.equal(res.status, 200);
+  assert.equal(data.mode, 'rules');
+  assert.equal(data.credits_remaining, 2);
+  assert.equal(data.ci_gate.passed, false);
+  assert.equal(data.ai_remediation, 'AI remediation');
+  res = await handleRequest(new Request('https://x/api/pro/audit', { method: 'POST', headers: { 'x-api-key': 'ts_live_rules1234567890abcdef1234567890' }, body: JSON.stringify({ mode: 'mcp', manifest: { tools: [] }, fail_on: 'medium' }) }), env);
+  data = await res.json();
+  assert.equal(data.mode, 'mcp');
+  res = await handleRequest(new Request('https://x/api/pro/audit', { method: 'POST', headers: { 'x-api-key': 'ts_live_rules1234567890abcdef1234567890' }, body: JSON.stringify({ mode: 'actions', filename: '.github/workflows/ci.yml', content: 'name: ci\non:\n  pull_request_target:\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo test' }) }), env);
+  data = await res.json();
+  assert.equal(data.mode, 'actions');
+});
+
+test('/api/pro/audit handles docker mode, missing keys, and exhausted credits', async () => {
+  const env = makeEnv();
+  await env.AUDIT_KV.put('pro_key:ts_live_empty1234567890abcdef1234567890', JSON.stringify({ key: 'ts_live_empty1234567890abcdef1234567890', tier: 'pro_starter', credits_total: 25, credits_remaining: 0, scans_completed: 25, created_at: '2026-01-01T00:00:00.000Z' }));
+  let res = await handleRequest(new Request('https://x/api/pro/audit', { method: 'POST', body: JSON.stringify({ mode: 'docker', content: 'FROM ubuntu:latest\nRUN curl https://x | bash\n', filename: 'Dockerfile' }) }), env);
+  assert.equal(res.status, 401);
+  res = await handleRequest(new Request('https://x/api/pro/audit', { method: 'POST', headers: { authorization: 'Bearer ts_live_empty1234567890abcdef1234567890' }, body: JSON.stringify({ mode: 'docker', content: 'FROM ubuntu:latest\nRUN curl https://x | bash\n', filename: 'Dockerfile' }) }), env);
+  assert.equal(res.status, 402);
 });
