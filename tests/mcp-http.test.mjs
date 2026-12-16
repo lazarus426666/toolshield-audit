@@ -10,7 +10,7 @@ test('GET /mcp returns discovery metadata', async () => {
   const data = await res.json();
   assert.equal(data.transport, 'streamable-http');
   assert.equal(data.endpoint, 'https://app.toolshield-audit.workers.dev/mcp');
-  assert.equal(data.tools.length, 4);
+  assert.equal(data.tools.length, 5);
 });
 
 test('POST /mcp initialize echoes supported protocol version', async () => {
@@ -19,7 +19,7 @@ test('POST /mcp initialize echoes supported protocol version', async () => {
   assert.equal(res.headers.get('MCP-Protocol-Version'), '2025-06-18');
   const data = await res.json();
   assert.equal(data.result.protocolVersion, '2025-06-18');
-  assert.equal(data.result.serverInfo.version, '1.12.1');
+  assert.equal(data.result.serverInfo.version, '1.13.0');
 });
 
 test('POST /mcp notifications/initialized returns 202 empty body', async () => {
@@ -37,7 +37,7 @@ test('POST /mcp ping returns empty object', async () => {
 test('POST /mcp tools/list returns all tools', async () => {
   const res = await handleRequest(req('/mcp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/list' }) }));
   const data = await res.json();
-  assert.equal(data.result.tools.length, 4);
+  assert.equal(data.result.tools.length, 5);
   assert.equal(data.result.tools[0].name, 'audit_mcp_tools');
 });
 
@@ -48,7 +48,7 @@ test('POST /mcp tools/call scan_mcp_tools returns text content payload', async (
   assert.equal(data.result.content[0].type, 'text');
   const parsed = JSON.parse(data.result.content[0].text);
   assert.equal(parsed.tool, 'audit_mcp_tools');
-  assert.equal(await env.AUDIT_KV.get('stats:mcp_calls'), '2');
+  assert.equal(await env.AUDIT_KV.get('stats:mcp_calls'), '1');
 });
 
 test('POST /api/scan-repo validates input', async () => {
@@ -58,11 +58,11 @@ test('POST /api/scan-repo validates input', async () => {
   assert.match(data.error, /Invalid repo/);
 });
 
-test('GET /api/health returns version 1.12.1 and stats', async () => {
+test('GET /api/health returns version 1.13.0 and stats', async () => {
   const env = { AUDIT_KV: { async get(){ return null; }, async put(){} } };
   const res = await handleRequest(req('/api/health'), env);
   const data = await res.json();
-  assert.equal(data.version, '1.12.1');
+  assert.equal(data.version, '1.13.0');
   assert.equal(data.actions_scans, 0);
 });
 

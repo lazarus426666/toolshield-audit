@@ -17,6 +17,14 @@ inputs:
     description: Output format.
     required: false
     default: sarif
+  scan-type:
+    description: Scan engine to use.
+    required: false
+    default: auto
+  upload-sarif:
+    description: Upload SARIF to GitHub code scanning.
+    required: false
+    default: 'true'
   sarif-file:
     description: SARIF output file path.
     required: false
@@ -30,4 +38,10 @@ runs:
   steps:
     - shell: bash
       run: |
-        node "${{ github.action_path }}/bin/toolshield-audit.mjs" "${{ inputs.file }}" --fail-on "${{ inputs.fail-on }}" --format "${{ inputs.format }}" --sarif-file "${{ inputs.sarif-file }}"${{ inputs.comment && format(' --comment "{0}"', inputs.comment) || '' }}
+        node "${{ github.action_path }}/bin/toolshield-audit.mjs" "${{ inputs.file }}" --scan-type "${{ inputs.scan-type }}" --sarif-file "${{ inputs.sarif-file }}" --fail-on "${{ inputs.fail-on }}" --format "${{ inputs.format }}"${{ inputs.comment && format(' --comment "{0}"', inputs.comment) || '' }}
+    - name: Upload SARIF to GitHub Code Scanning
+      if: ${{ inputs.upload-sarif == 'true' && always() }}
+      continue-on-error: true
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: ${{ inputs.sarif-file }}

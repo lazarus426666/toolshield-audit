@@ -43,7 +43,7 @@ test('/api/scan-rules detects unsafe patterns', async () => {
 test('core pages and metadata include docker additions', async () => {
   const env = makeEnv();
   let res = await handleRequest(new Request('https://x/api/health'), env);
-  assert.equal((await res.json()).version, '1.12.1');
+  assert.equal((await res.json()).version, '1.13.0');
   res = await handleRequest(new Request('https://x/docker'), env);
   assert.match(await res.text(), /docker-compose|Deep AI Audit|mode: 'docker'|mode:\"docker\"|Scan Docker/i);
   res = await handleRequest(new Request('https://x/guides/dockerfile-security'), env);
@@ -70,16 +70,20 @@ test('/api/scan-docker returns expected JSON shape', async () => {
   assert.ok(data.findings.length >= 3);
 });
 
-test('/mcp/docker supports GET POST OPTIONS with annotations', async () => {
+test('/mcp/docker routes through MCP docker endpoint with discovery and tool call', async () => {
   const env = makeEnv();
   let res = await handleRequest(new Request('https://x/mcp/docker', { method: 'OPTIONS' }), env);
   assert.equal(res.status, 204);
   res = await handleRequest(new Request('https://x/mcp/docker', { method: 'GET' }), env);
   let data = await res.json();
-  assert.deepEqual(data.annotations, { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
-  res = await handleRequest(new Request('https://x/mcp/docker', { method: 'POST', body: JSON.stringify({ dockerfile: 'FROM ubuntu:latest' }) }), env);
+  assert.equal(data.endpoint, 'https://app.toolshield-audit.workers.dev/mcp/docker');
+  assert.equal(data.tools.length, 1);
+  assert.equal(data.tools[0].name, 'audit_dockerfile');
+  res = await handleRequest(new Request('https://x/mcp/docker', { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'audit_dockerfile', arguments: { content: 'FROM ubuntu:latest', filename: 'Dockerfile' } } }) }), env);
   data = await res.json();
-  assert.deepEqual(data.result.annotations, { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
+  assert.equal(data.result.content[0].type, 'text');
+  const parsed = JSON.parse(data.result.content[0].text);
+  assert.equal(parsed.tool, 'audit_dockerfile');
 });
 
 test('/api/checkout accepts docker mode and report route works', async () => {
@@ -229,7 +233,7 @@ test('GET /api/stats returns version and public stat keys', async () => {
   const res = await handleRequest(new Request('https://x/api/stats'), env);
   const data = await res.json();
   assert.equal(res.status, 200);
-  assert.equal(data.version, '1.12.1');
+  assert.equal(data.version, '1.13.0');
   assert.equal(data.web_scans, 7);
   assert.equal(data.directory_views, 5);
   assert.equal(data.checkout_starts, 3);

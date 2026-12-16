@@ -1,8 +1,9 @@
 import { scanInput } from './scanner.js';
 import { scanRulesContent } from './rules_engine.js';
 import { scanWorkflowContent } from './actions_engine.js';
+import { auditText } from './docker-audit.js';
 
-export const MCP_VERSION = '1.12.1';
+export const MCP_VERSION = '1.13.0';
 const SUPPORTED_PROTOCOLS = new Set(['2025-03-26', '2025-06-18', '2024-11-05']);
 const DEFAULT_PROTOCOL = '2025-03-26';
 const APP_URL = 'https://app.toolshield-audit.workers.dev';
@@ -16,7 +17,7 @@ const MODE_CONFIG = {
   all: {
     name: 'ToolShield Audit',
     slug: 'mcp',
-    version: '1.12.1',
+    version: '1.13.0',
     endpoint: `${APP_URL}/mcp`,
     serverInfoName: 'toolshield-audit',
     tools: [
@@ -43,13 +44,19 @@ const MODE_CONFIG = {
         description: 'Fetch and scan allowlisted public files from a GitHub repo.',
         inputSchema: { type: 'object', properties: { repo: { type: 'string' } }, required: ['repo'] },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }
+      },
+      {
+        name: 'audit_dockerfile',
+        description: 'Scan Dockerfile or compose content for deterministic container security issues.',
+        inputSchema: { type: 'object', properties: { content: { type: 'string' }, filename: { type: 'string' } }, required: ['content'] },
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
       }
     ]
   },
   rules: {
     name: 'agent-rules-lint',
     slug: 'rules',
-    version: '1.12.1',
+    version: '1.13.0',
     endpoint: `${APP_URL}/mcp/rules`,
     serverInfoName: 'agent-rules-lint',
     tools: [
@@ -70,7 +77,7 @@ const MODE_CONFIG = {
   actions: {
     name: 'actions-audit',
     slug: 'actions',
-    version: '1.12.1',
+    version: '1.13.0',
     endpoint: `${APP_URL}/mcp/actions`,
     serverInfoName: 'actions-audit',
     tools: [
@@ -85,6 +92,21 @@ const MODE_CONFIG = {
         description: 'Fetch and scan allowlisted public GitHub Actions workflow files from a GitHub repo.',
         inputSchema: { type: 'object', properties: { repo: { type: 'string' } }, required: ['repo'] },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }
+      }
+    ]
+  },
+  docker: {
+    name: 'docker-audit',
+    slug: 'docker',
+    version: '1.13.0',
+    endpoint: `${APP_URL}/mcp/docker`,
+    serverInfoName: 'docker-audit',
+    tools: [
+      {
+        name: 'audit_dockerfile',
+        description: 'Scan Dockerfile or compose content for deterministic container security issues.',
+        inputSchema: { type: 'object', properties: { content: { type: 'string' }, filename: { type: 'string' } }, required: ['content'] },
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
       }
     ]
   }
@@ -141,7 +163,7 @@ async function safeFetch(url, timeoutMs = 5000, headers = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, { signal: controller.signal, headers: { 'user-agent': 'toolshield-audit/1.12.1', ...headers } });
+    return await fetch(url, { signal: controller.signal, headers: { 'user-agent': 'toolshield-audit/1.13.0', ...headers } });
   } finally {
     clearTimeout(timer);
   }
@@ -285,9 +307,15 @@ export async function handleMcpRequest(request, env = {}, mode = 'all') {
 
   if (!method) return jsonRpcError(id, -32600, 'Invalid Request', protocolVersion, 400);
   if (id === undefined) return new Response(null, { status: 202, headers: responseHeaders({ 'MCP-Protocol-Version': protocolVersion }) });
-  if (method === 'initialize') return jsonRpcResult(id, { protocolVersion, capabilities: { tools: {} }, serverInfo: { name: cfg.serverInfoName, version: cfg.version } }, protocolVersion, 200);
+  if (method === 'initialize') {
+    await incrementKv(env, 'stats:mcp_init');
+    return jsonRpcResult(id, { protocolVersion, capabilities: { tools: {} }, serverInfo: { name: cfg.serverInfoName, version: cfg.version } }, protocolVersion, 200);
+  }
   if (method === 'ping') return jsonRpcResult(id, {}, protocolVersion, 200);
-  if (method === 'tools/list') return jsonRpcResult(id, { tools: cfg.tools }, protocolVersion, 200);
+  if (method === 'tools/list') {
+    await incrementKv(env, 'stats:mcp_list');
+    return jsonRpcResult(id, { tools: cfg.tools }, protocolVersion, 200);
+  }
   if (method === 'notifications/initialized') return new Response(null, { status: 202, headers: responseHeaders({ 'MCP-Protocol-Version': protocolVersion }) });
   if (method !== 'tools/call') return jsonRpcError(id, -32601, 'Method not found', protocolVersion, 404);
 
@@ -310,9 +338,15 @@ export async function handleMcpRequest(request, env = {}, mode = 'all') {
     const repoReport = await runRepoAudit(args.repo);
     if (!repoReport.ok) return jsonRpcError(id, -32602, repoReport.error, protocolVersion, 400);
     result = repoReport;
+  } else if (name === 'audit_dockerfile') {
+    const findings = auditText(String(args.content || ''), args.filename || 'Dockerfile');
+    const score = Math.max(0, 100 - findings.reduce((sum, finding) => sum + ({ critical: 25, high: 12, medium: 5, low: 2 }[finding.severity] || 0), 0));
+    const grade = score >= 90 ? 'A' : score >= 80 ? 'B' : score >= 70 ? 'C' : score >= 60 ? 'D' : score >= 50 ? 'E' : 'F';
+    result = { ok: true, tool: name, scan_type: 'docker', score, grade, findings, summary: findings.length ? `${findings.length} finding(s) detected.` : 'No findings detected.' };
   }
 
   await incrementKv(env, 'stats:mcp_calls');
+  await incrementKv(env, `stats:mcp_tool:${name}`);
   return jsonRpcResult(id, { content: [{ type: 'text', text: JSON.stringify(result) }] }, protocolVersion, 200);
 }
 
