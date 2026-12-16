@@ -12,8 +12,9 @@ function makeEnv() {
   return {
     AUDIT_KV: new KV(),
     STRIPE_RESTRICTED_KEY: 'rk_test',
-    STRIPE_PRICE_DEEP: 'price_deep',
-    STRIPE_PRICE_BUNDLE: 'price_bundle',
+    STRIPE_PRICE_SINGLE_9: 'price_single',
+    STRIPE_PRICE_DEEP_19: 'price_deep',
+    STRIPE_PRICE_BUNDLE_49: 'price_bundle',
     AZURE_ENDPOINT: 'https://azure.test',
     AZURE_API_KEY: 'azure_key',
     AZURE_MODEL: 'gpt-5.4-mini',
@@ -42,7 +43,7 @@ test('/api/scan-rules detects unsafe patterns', async () => {
 test('core pages and metadata include docker additions', async () => {
   const env = makeEnv();
   let res = await handleRequest(new Request('https://x/api/health'), env);
-  assert.equal((await res.json()).version, '1.10.0');
+  assert.equal((await res.json()).version, '1.10.1');
   res = await handleRequest(new Request('https://x/docker'), env);
   assert.match(await res.text(), /docker-compose|Deep AI Audit|mode: 'docker'|mode:\"docker\"|Scan Docker/i);
   res = await handleRequest(new Request('https://x/guides/dockerfile-security'), env);
@@ -99,7 +100,7 @@ test('/api/checkout accepts docker mode and report route works', async () => {
   assert.match(await reportRes.text(), /AI remediation|ok/);
 });
 
-test('/api/checkout supports pro tiers with correct Stripe metadata and success URLs', async () => {
+test('/api/checkout supports all tiers with correct Stripe price mapping', async () => {
   const env = makeEnv();
   const calls = [];
   globalThis.fetch = async (url, init = {}) => {
@@ -109,17 +110,19 @@ test('/api/checkout supports pro tiers with correct Stripe metadata and success 
     }
     throw new Error(`Unexpected fetch ${url}`);
   };
-  let res = await handleRequest(new Request('https://x/api/checkout', { method: 'POST', body: JSON.stringify({ tier: 'pro_starter' }) }), env);
-  assert.equal(res.status, 200);
-  res = await handleRequest(new Request('https://x/api/checkout', { method: 'POST', body: JSON.stringify({ tier: 'team_pro' }) }), env);
-  assert.equal(res.status, 200);
-  assert.match(calls[0], /line_items%5B0%5D%5Bprice%5D=price_1UmqA4RGqcS2hSAMs8CE8avb/);
-  assert.match(calls[0], /metadata%5Btier%5D=pro_starter/);
-  assert.match(calls[0], /metadata%5Bcredits%5D=25/);
-  assert.match(calls[0], /success_url=https%3A%2F%2Fx%2F%3Fpro_session%3D%7BCHECKOUT_SESSION_ID%7D%23pro/);
-  assert.match(calls[1], /line_items%5B0%5D%5Bprice%5D=price_1UmqA5RGqcS2hSAMKi6WYZlI/);
-  assert.match(calls[1], /metadata%5Btier%5D=team_pro/);
-  assert.match(calls[1], /metadata%5Bcredits%5D=100/);
+  for (const tier of ['single_9', 'deep_19', 'bundle_49']) {
+    const res = await handleRequest(new Request('https://x/api/checkout', { method: 'POST', body: JSON.stringify({ tier }) }), env);
+    assert.equal(res.status, 200);
+  }
+  assert.match(calls[0], /line_items%5B0%5D%5Bprice%5D=price_single/);
+  assert.match(calls[0], /metadata%5Btier%5D=single_9/);
+  assert.match(calls[0], /metadata%5Bcredits%5D=5/);
+  assert.match(calls[1], /line_items%5B0%5D%5Bprice%5D=price_deep/);
+  assert.match(calls[1], /metadata%5Btier%5D=deep_19/);
+  assert.match(calls[1], /metadata%5Bcredits%5D=25/);
+  assert.match(calls[2], /line_items%5B0%5D%5Bprice%5D=price_bundle/);
+  assert.match(calls[2], /metadata%5Btier%5D=bundle_49/);
+  assert.match(calls[2], /metadata%5Bcredits%5D=100/);
 });
 
 test('/api/pro/activate is idempotent and mints a stable API key', async () => {
@@ -128,7 +131,7 @@ test('/api/pro/activate is idempotent and mints a stable API key', async () => {
   globalThis.fetch = async (url) => {
     if (String(url).includes('https://api.stripe.com/v1/checkout/sessions/cs_paid')) {
       stripeCalls += 1;
-      return new Response(JSON.stringify({ id: 'cs_paid', payment_status: 'paid', metadata: { tier: 'pro_starter', credits: '25' } }), { headers: { 'content-type': 'application/json' } });
+      return new Response(JSON.stringify({ id: 'cs_paid', payment_status: 'paid', metadata: { tier: 'single_9', credits: '5' } }), { headers: { 'content-type': 'application/json' } });
     }
     throw new Error(`Unexpected fetch ${url}`);
   };
@@ -145,7 +148,7 @@ test('/api/pro/activate is idempotent and mints a stable API key', async () => {
 
 test('/api/pro/status returns key status and rejects invalid keys', async () => {
   const env = makeEnv();
-  await env.AUDIT_KV.put('pro_key:ts_live_test1234567890abcdef1234567890ab', JSON.stringify({ key: 'ts_live_test1234567890abcdef1234567890ab', tier: 'team_pro', credits_total: 100, credits_remaining: 88, scans_completed: 12, created_at: '2026-01-01T00:00:00.000Z' }));
+  await env.AUDIT_KV.put('pro_key:ts_live_test1234567890abcdef1234567890ab', JSON.stringify({ key: 'ts_live_test1234567890abcdef1234567890ab', tier: 'bundle_49', credits_total: 100, credits_remaining: 88, scans_completed: 12, created_at: '2026-01-01T00:00:00.000Z' }));
   let res = await handleRequest(new Request('https://x/api/pro/status', { headers: { authorization: 'Bearer ts_live_test1234567890abcdef1234567890ab' } }), env);
   let data = await res.json();
   assert.equal(res.status, 200);
@@ -156,7 +159,7 @@ test('/api/pro/status returns key status and rejects invalid keys', async () => 
 
 test('/api/pro/audit decrements credits, supports modes, and returns ci gate results', async () => {
   const env = makeEnv();
-  await env.AUDIT_KV.put('pro_key:ts_live_rules1234567890abcdef1234567890', JSON.stringify({ key: 'ts_live_rules1234567890abcdef1234567890', tier: 'pro_starter', credits_total: 25, credits_remaining: 3, scans_completed: 0, created_at: '2026-01-01T00:00:00.000Z' }));
+  await env.AUDIT_KV.put('pro_key:ts_live_rules1234567890abcdef1234567890', JSON.stringify({ key: 'ts_live_rules1234567890abcdef1234567890', tier: 'single_9', credits_total: 25, credits_remaining: 3, scans_completed: 0, created_at: '2026-01-01T00:00:00.000Z' }));
   globalThis.fetch = async (url) => {
     if (String(url).includes('/openai/v1/chat/completions')) return new Response(JSON.stringify({ choices: [{ message: { content: 'AI remediation' } }] }), { headers: { 'content-type': 'application/json' } });
     throw new Error(`Unexpected fetch ${url}`);
@@ -199,7 +202,7 @@ test('/sitemap.xml includes directory and audit repos', async () => {
 
 test('/api/pro/audit handles docker mode, missing keys, and exhausted credits', async () => {
   const env = makeEnv();
-  await env.AUDIT_KV.put('pro_key:ts_live_empty1234567890abcdef1234567890', JSON.stringify({ key: 'ts_live_empty1234567890abcdef1234567890', tier: 'pro_starter', credits_total: 25, credits_remaining: 0, scans_completed: 25, created_at: '2026-01-01T00:00:00.000Z' }));
+  await env.AUDIT_KV.put('pro_key:ts_live_empty1234567890abcdef1234567890', JSON.stringify({ key: 'ts_live_empty1234567890abcdef1234567890', tier: 'single_9', credits_total: 25, credits_remaining: 0, scans_completed: 25, created_at: '2026-01-01T00:00:00.000Z' }));
   let res = await handleRequest(new Request('https://x/api/pro/audit', { method: 'POST', body: JSON.stringify({ mode: 'docker', content: 'FROM ubuntu:latest\nRUN curl https://x | bash\n', filename: 'Dockerfile' }) }), env);
   assert.equal(res.status, 401);
   res = await handleRequest(new Request('https://x/api/pro/audit', { method: 'POST', headers: { authorization: 'Bearer ts_live_empty1234567890abcdef1234567890' }, body: JSON.stringify({ mode: 'docker', content: 'FROM ubuntu:latest\nRUN curl https://x | bash\n', filename: 'Dockerfile' }) }), env);

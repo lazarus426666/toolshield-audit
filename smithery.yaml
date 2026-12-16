@@ -1,5 +1,6 @@
 name: toolshield-audit
 version: 1.10.1
-description: ToolShield Audit MCP server for security scanning and directory discovery.
-commands:
-  - npm test
+description: ToolShield Audit remote MCP server.
+transport: http
+server:
+  url: https://app.toolshield-audit.workers.dev/mcp

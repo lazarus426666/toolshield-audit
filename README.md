@@ -55,4 +55,4 @@ https://app.toolshield-audit.workers.dev
 
 ## Pro CI/CD API Keys
 
-Use `POST /api/checkout` with `tier: "pro_starter"` or `tier: "team_pro"` to buy a Pro API key, then activate it with `GET /api/pro/activate?session_id=...`. Activated keys can call `/api/pro/status` and `/api/pro/audit` for deterministic scans, AI remediation, and CI gating.
+Use `POST /api/checkout` with `tier: "single_9"`, `tier: "deep_19"`, or `tier: "bundle_49"` to buy a Pro API key, then activate it with `GET /api/pro/activate?session_id=...`. Activated keys can call `/api/pro/status` and `/api/pro/audit` for deterministic scans, AI remediation, and CI gating.
