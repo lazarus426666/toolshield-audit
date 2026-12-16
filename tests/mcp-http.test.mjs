@@ -19,7 +19,7 @@ test('POST /mcp initialize echoes supported protocol version', async () => {
   assert.equal(res.headers.get('MCP-Protocol-Version'), '2025-06-18');
   const data = await res.json();
   assert.equal(data.result.protocolVersion, '2025-06-18');
-  assert.equal(data.result.serverInfo.version, '1.11.0');
+  assert.equal(data.result.serverInfo.version, '1.12.0');
 });
 
 test('POST /mcp notifications/initialized returns 202 empty body', async () => {
@@ -48,7 +48,7 @@ test('POST /mcp tools/call scan_mcp_tools returns text content payload', async (
   assert.equal(data.result.content[0].type, 'text');
   const parsed = JSON.parse(data.result.content[0].text);
   assert.equal(parsed.tool, 'audit_mcp_tools');
-  assert.equal(await env.AUDIT_KV.get('stats:mcp_calls'), '1');
+  assert.equal(await env.AUDIT_KV.get('stats:mcp_calls'), '2');
 });
 
 test('POST /api/scan-repo validates input', async () => {
@@ -58,11 +58,11 @@ test('POST /api/scan-repo validates input', async () => {
   assert.match(data.error, /Invalid repo/);
 });
 
-test('GET /api/health returns version 1.11.0 and stats', async () => {
+test('GET /api/health returns version 1.12.0 and stats', async () => {
   const env = { AUDIT_KV: { async get(){ return null; }, async put(){} } };
   const res = await handleRequest(req('/api/health'), env);
   const data = await res.json();
-  assert.equal(data.version, '1.11.0');
+  assert.equal(data.version, '1.12.0');
   assert.equal(data.actions_scans, 0);
 });
 

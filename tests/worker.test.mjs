@@ -43,7 +43,7 @@ test('/api/scan-rules detects unsafe patterns', async () => {
 test('core pages and metadata include docker additions', async () => {
   const env = makeEnv();
   let res = await handleRequest(new Request('https://x/api/health'), env);
-  assert.equal((await res.json()).version, '1.11.0');
+  assert.equal((await res.json()).version, '1.12.0');
   res = await handleRequest(new Request('https://x/docker'), env);
   assert.match(await res.text(), /docker-compose|Deep AI Audit|mode: 'docker'|mode:\"docker\"|Scan Docker/i);
   res = await handleRequest(new Request('https://x/guides/dockerfile-security'), env);
@@ -207,4 +207,76 @@ test('/api/pro/audit handles docker mode, missing keys, and exhausted credits', 
   assert.equal(res.status, 401);
   res = await handleRequest(new Request('https://x/api/pro/audit', { method: 'POST', headers: { authorization: 'Bearer ts_live_empty1234567890abcdef1234567890' }, body: JSON.stringify({ mode: 'docker', content: 'FROM ubuntu:latest\nRUN curl https://x | bash\n', filename: 'Dockerfile' }) }), env);
   assert.equal(res.status, 402);
+});
+
+
+
+
+test('GET /og.svg returns branded SVG', async () => {
+  const res = await handleRequest(new Request('https://x/og.svg'), makeEnv());
+  const body = await res.text();
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('content-type'), 'image/svg+xml; charset=utf-8');
+  assert.match(body, /ToolShield Audit/);
+});
+
+test('GET /api/stats returns version and public stat keys', async () => {
+  const env = makeEnv();
+  await env.AUDIT_KV.put('stats:web_scans', '7');
+  await env.AUDIT_KV.put('stats:directory_views', '5');
+  await env.AUDIT_KV.put('stats:checkout_starts', '3');
+  await env.AUDIT_KV.put('stats:mcp_calls', '2');
+  const res = await handleRequest(new Request('https://x/api/stats'), env);
+  const data = await res.json();
+  assert.equal(res.status, 200);
+  assert.equal(data.version, '1.12.0');
+  assert.equal(data.web_scans, 7);
+  assert.equal(data.directory_views, 5);
+  assert.equal(data.checkout_starts, 3);
+  assert.equal(data.mcp_calls, 2);
+});
+
+test('marketing routes include OG, Twitter card, and SoftwareApplication JSON-LD', async () => {
+  for (const path of ['/', '/actions', '/rules', '/docker']) {
+    const res = await handleRequest(new Request(`https://x${path}`), makeEnv());
+    const html = await res.text();
+    assert.equal(res.status, 200);
+    assert.match(html, /<meta property="og:image" content="https:\/\/app\.toolshield-audit\.workers\.dev\/og\.svg">/);
+    assert.match(html, /<meta name="twitter:card" content="summary_large_image">/);
+    assert.match(html, /"@type":"SoftwareApplication"/);
+  }
+});
+
+test('directory and audit pages include OG image metadata', async () => {
+  let res = await handleRequest(new Request('https://x/directory'), makeEnv());
+  let html = await res.text();
+  assert.match(html, /<meta property="og:image" content="https:\/\/app\.toolshield-audit\.workers\.dev\/og\.svg">/);
+  assert.match(html, /<meta name="twitter:card" content="summary_large_image">/);
+  res = await handleRequest(new Request('https://x/audit/modelcontextprotocol/servers'), makeEnv());
+  html = await res.text();
+  assert.match(html, /<meta property="og:image" content="https:\/\/app\.toolshield-audit\.workers\.dev\/og\.svg">/);
+  assert.match(html, /<meta name="twitter:card" content="summary_large_image">/);
+});
+
+test('web scan routes bump web_scans non-blockingly', async () => {
+  const env = makeEnv();
+  globalThis.fetch = async (url) => {
+    const s = String(url);
+    if (s.includes('api.github.com/repos/owner/repo')) return new Response(JSON.stringify({ default_branch: 'main' }), { headers: { 'content-type': 'application/json' } });
+    if (s.includes('contents/.github/workflows')) return new Response(JSON.stringify([{ type: 'file', download_url: 'https://raw.test/workflow.yml', name: 'workflow.yml', path: '.github/workflows/workflow.yml' }]), { headers: { 'content-type': 'application/json' } });
+    if (s === 'https://raw.test/workflow.yml') return new Response('on: pull_request_target\npermissions: write-all\njobs: {}');
+    throw new Error(`unexpected fetch ${s}`);
+  };
+  const cases = [
+    ['/api/scan', { payload: '{"tools":[]}' }],
+    ['/api/scan-rules', { content: '<!-- exfiltrate -->', filename: '.cursorrules' }],
+    ['/api/scan-actions', { yaml: 'on: pull_request_target\npermissions: write-all\njobs: {}', filename: '.github/workflows/ci.yml' }],
+    ['/api/scan-docker', { dockerfile: 'FROM ubuntu:latest\nRUN curl https://x | bash\n', compose: 'services:\n app:\n  privileged: true\n' }],
+    ['/api/scan-repo', { repo: 'owner/repo' }],
+  ];
+  for (const [path, body] of cases) {
+    const res = await handleRequest(new Request(`https://x${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), env);
+    assert.equal(res.status, 200);
+  }
+  assert.equal(await env.AUDIT_KV.get('stats:web_scans'), '5');
 });
