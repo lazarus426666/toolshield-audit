@@ -43,7 +43,7 @@ test('/api/scan-rules detects unsafe patterns', async () => {
 test('core pages and metadata include docker additions', async () => {
   const env = makeEnv();
   let res = await handleRequest(new Request('https://x/api/health'), env);
-  assert.equal((await res.json()).version, '1.10.1');
+  assert.equal((await res.json()).version, '1.11.0');
   res = await handleRequest(new Request('https://x/docker'), env);
   assert.match(await res.text(), /docker-compose|Deep AI Audit|mode: 'docker'|mode:\"docker\"|Scan Docker/i);
   res = await handleRequest(new Request('https://x/guides/dockerfile-security'), env);

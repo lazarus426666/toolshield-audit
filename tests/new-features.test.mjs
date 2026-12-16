@@ -55,3 +55,87 @@ test('/api/directory payload exposes audits and summary', () => {
   assert.ok(Array.isArray(payload.audits));
   assert.ok(payload.summary.reposAudited > 0);
 });
+
+
+test('GET /actions renders full actions page with $9 $19 $49 CTAs', async () => {
+  const res = await handleRequest(new Request('https://x/actions'), env());
+  const html = await res.text();
+  assert.equal(res.status, 200);
+  assert.match(html, /GitHub Actions Supply-Chain/);
+  assert.match(html, /pull_request_target misuse|write-all permissions/i);
+  assert.match(html, /\$9/);
+  assert.match(html, /\$19/);
+  assert.match(html, /\$49/);
+  assert.match(html, /scan_type:'actions'/);
+  assert.match(html, /checkoutUrl\|\|d\.url|d\.checkoutUrl\|\|d\.url/);
+});
+
+test('GET /rules and /docker render parity CTAs and nextUrl fallback', async () => {
+  for (const path of ['/rules', '/docker']) {
+    const res = await handleRequest(new Request(`https://x${path}`), env());
+    const html = await res.text();
+    assert.equal(res.status, 200);
+    assert.match(html, /\$9/);
+    assert.match(html, /\$19/);
+    assert.match(html, /\$49/);
+    assert.match(html, /checkoutUrl\|\|d\.url|d\.checkoutUrl\|\|d\.url/);
+  }
+});
+
+test('POST /api/checkout preserves target in Stripe metadata and KV', async () => {
+  const envObj = { ...env(), STRIPE_PRICE_DEEP_19: 'price_deep', STRIPE_PRICE_BUNDLE_49: 'price_bundle' };
+  let body = '';
+  globalThis.fetch = async (url, init = {}) => {
+    if (String(url) === 'https://api.stripe.com/v1/checkout/sessions') {
+      body = String(init.body);
+      return new Response(JSON.stringify({ id: 'cs_target', url: 'https://stripe.test/target' }), { headers: { 'content-type': 'application/json' } });
+    }
+    throw new Error(`unexpected fetch ${url}`);
+  };
+  const res = await handleRequest(new Request('https://x/api/checkout', { method: 'POST', body: JSON.stringify({ tier: 'single_9', scan_type: 'actions', target: 'owner/repo/.github/workflows/ci.yml' }) }), envObj);
+  const data = await res.json();
+  assert.equal(res.status, 200);
+  assert.match(body, /metadata%5Btarget%5D=owner%2Frepo%2F.github%2Fworkflows%2Fci.yml/);
+  const stored = JSON.parse(await envObj.AUDIT_KV.get(`checkout_session:${data.sessionId}`));
+  assert.equal(stored.target, 'owner/repo/.github/workflows/ci.yml');
+});
+
+test('GET /api/pro/activate returns target scan_type project_name audit_id', async () => {
+  const envObj = env();
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('/v1/checkout/sessions/cs_meta')) {
+      return new Response(JSON.stringify({ id: 'cs_meta', payment_status: 'paid', metadata: { tier: 'deep_19', credits: '25', target: 'owner/repo', scan_type: 'actions', project_name: 'Repo Audit', audit_id: 'audit_meta' } }), { headers: { 'content-type': 'application/json' } });
+    }
+    throw new Error(`unexpected fetch ${url}`);
+  };
+  const res = await handleRequest(new Request('https://x/api/pro/activate?session_id=cs_meta'), envObj);
+  const data = await res.json();
+  assert.equal(res.status, 200);
+  assert.equal(data.target, 'owner/repo');
+  assert.equal(data.scan_type, 'actions');
+  assert.equal(data.project_name, 'Repo Audit');
+  assert.equal(data.audit_id, 'audit_meta');
+});
+
+test('POST /api/pro/deep-audit returns full remediation pack without Azure', async () => {
+  const envObj = env();
+  await envObj.AUDIT_KV.put('pro_key:ts_live_deep1234567890abcdef1234567890', JSON.stringify({ key: 'ts_live_deep1234567890abcdef1234567890', tier: 'deep_19', credits_total: 25, credits_remaining: 5, scans_completed: 0, created_at: '2026-01-01T00:00:00.000Z' }));
+  globalThis.fetch = async (url) => { throw new Error(`unexpected fetch ${url}`); };
+  const res = await handleRequest(new Request('https://x/api/pro/deep-audit', { method: 'POST', body: JSON.stringify({ api_key: 'ts_live_deep1234567890abcdef1234567890', target: 'Dockerfile', payload: 'FROM ubuntu:latest\nRUN curl https://x | bash\n', scan_type: 'docker' }) }), envObj);
+  const data = await res.json();
+  assert.equal(res.status, 200);
+  assert.ok(data.remediation_pack.markdown);
+  assert.ok(data.remediation_pack.sarif);
+  assert.ok(data.remediation_pack.patch);
+  assert.ok(data.remediation_pack.ci_workflow);
+});
+
+test('GET /audit owner repo renders badge preview workflow snippet and $9 checkout payload target', async () => {
+  const res = await handleRequest(new Request('https://x/audit/modelcontextprotocol/servers'), env());
+  const html = await res.text();
+  assert.equal(res.status, 200);
+  assert.match(html, /badge/i);
+  assert.match(html, /GitHub Actions/i);
+  assert.match(html, /\$9/);
+  assert.match(html, /target/);
+});
