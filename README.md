@@ -4,7 +4,7 @@
 [![MIT License](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 [![Live Web Scanner](https://img.shields.io/badge/live-web%20scanner-https%3A%2F%2Fapp.toolshield-audit.workers.dev-brightgreen)](https://app.toolshield-audit.workers.dev)
 
-ToolShield Audit provides deterministic MCP tool scanning, AI rules scanning, one-click public GitHub repo scanning, and a live remote MCP server.
+ToolShield Audit provides deterministic MCP tool scanning, AI rules scanning, one-click public GitHub repo scanning, and a live remote MCP server. Free access includes the live web scanner, CLI checks, GitHub repo audits, and the MCP endpoints listed below. Paid Pro access is for API key checkout flows and the /api/pro endpoints.
 
 ## Quickstart
 
@@ -26,6 +26,8 @@ One-line config snippet:
 ```
 
 ## GitHub Repo Scanner
+
+Start here: open the live scanner at https://app.toolshield-audit.workers.dev and run a quick scan from the web UI, or use the CLI against a local manifest if you already have one.
 
 Use the web UI quick-scan bar or call `POST /api/scan-repo` with:
 
@@ -55,4 +57,4 @@ https://app.toolshield-audit.workers.dev
 
 ## Pro CI/CD API Keys
 
-Use `POST /api/checkout` with `tier: "single_9"`, `tier: "deep_19"`, or `tier: "bundle_49"` to buy a Pro API key, then activate it with `GET /api/pro/activate?session_id=...`. Activated keys can call `/api/pro/status` and `/api/pro/audit` for deterministic scans, AI remediation, and CI gating.
+Paid Pro checkout uses `POST /api/checkout` with `tier: "single_9"`, `tier: "deep_19"`, or `tier: "bundle_49"` to buy a Pro API key, then activate it with `GET /api/pro/activate?session_id=...`. Activated keys can call `/api/pro/status` and `/api/pro/audit` for deterministic scans, AI remediation, and CI gating.
