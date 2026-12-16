@@ -2,7 +2,7 @@ import { scanInput } from './scanner.js';
 import { scanRulesContent } from './rules_engine.js';
 import { scanWorkflowContent } from './actions_engine.js';
 
-export const MCP_VERSION = '1.12.0';
+export const MCP_VERSION = '1.12.1';
 const SUPPORTED_PROTOCOLS = new Set(['2025-03-26', '2025-06-18', '2024-11-05']);
 const DEFAULT_PROTOCOL = '2025-03-26';
 const APP_URL = 'https://app.toolshield-audit.workers.dev';
@@ -10,12 +10,13 @@ const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const IDENT_RE = /^[A-Za-z0-9_.-]{1,100}$/;
 const REPO_FILES = ['.cursorrules', 'AGENTS.md', 'CLAUDE.md', '.github/copilot-instructions.md', '.windsurfrules', 'mcp.json', '.mcp.json', '.cursor/mcp.json'];
 const WORKFLOW_API_LIMIT = 10;
+const REMEDIATION_FOOTER = 'Upgrade to the $9 Pro Deep Audit for an LLM-assisted remediation report & patch plan: https://app.toolshield-audit.workers.dev/#pro';
 
 const MODE_CONFIG = {
   all: {
     name: 'ToolShield Audit',
     slug: 'mcp',
-    version: '1.12.0',
+    version: '1.12.1',
     endpoint: `${APP_URL}/mcp`,
     serverInfoName: 'toolshield-audit',
     tools: [
@@ -48,7 +49,7 @@ const MODE_CONFIG = {
   rules: {
     name: 'agent-rules-lint',
     slug: 'rules',
-    version: '1.12.0',
+    version: '1.12.1',
     endpoint: `${APP_URL}/mcp/rules`,
     serverInfoName: 'agent-rules-lint',
     tools: [
@@ -69,7 +70,7 @@ const MODE_CONFIG = {
   actions: {
     name: 'actions-audit',
     slug: 'actions',
-    version: '1.12.0',
+    version: '1.12.1',
     endpoint: `${APP_URL}/mcp/actions`,
     serverInfoName: 'actions-audit',
     tools: [
@@ -140,7 +141,7 @@ async function safeFetch(url, timeoutMs = 5000, headers = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, { signal: controller.signal, headers: { 'user-agent': 'toolshield-audit/1.12.0', ...headers } });
+    return await fetch(url, { signal: controller.signal, headers: { 'user-agent': 'toolshield-audit/1.12.1', ...headers } });
   } finally {
     clearTimeout(timer);
   }
@@ -190,7 +191,7 @@ function withRemediation(scanType, result) {
   const findings = Array.isArray(result.findings) ? result.findings : [];
   const findingsCount = findings.length;
   const needsHint = findings.some((finding) => ['high', 'critical'].includes(String(finding.severity || '').toLowerCase()));
-  return findingsCount > 0 ? { ...result, remediation_url: remediationUrl(scanType), ...(needsHint ? { remediation_hint: 'AI-generated fix patches & CI/CD gating: https://app.toolshield-audit.workers.dev/#pro' } : {}) } : result;
+  return findingsCount > 0 ? { ...result, remediation_url: remediationUrl(scanType), ...(needsHint ? { remediation_hint: REMEDIATION_FOOTER } : {}) } : result;
 }
 
 function mergeReports(repo, fetched) {

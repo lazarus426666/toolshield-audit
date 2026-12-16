@@ -1,6 +1,6 @@
 # ToolShield Audit
 
-[![Release v1.8.0](https://img.shields.io/badge/release-v1.8.0-blue)](https://github.com/lazarus426666/toolshield-audit/releases/tag/v1.8.0)
+[![Release v1.12.1](https://img.shields.io/badge/release-v1.12.1-blue)](https://github.com/lazarus426666/toolshield-audit/releases/tag/v1.12.1)
 [![MIT License](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 [![Live Web Scanner](https://img.shields.io/badge/live-web%20scanner-https%3A%2F%2Fapp.toolshield-audit.workers.dev-brightgreen)](https://app.toolshield-audit.workers.dev)
 
@@ -9,7 +9,7 @@ ToolShield Audit provides deterministic MCP tool scanning, AI rules scanning, on
 ## Quickstart
 
 ```bash
-npx github:lazarus426666/toolshield-audit ./manifest.json
+npx toolshield-audit ./manifest.json
 npx github:lazarus426666/toolshield-audit --mcp
 ```
 
@@ -41,7 +41,7 @@ Open the live scanner at:
 
 https://app.toolshield-audit.workers.dev
 
-## v1.8.0 endpoints
+## v1.12.1 endpoints
 - `/actions`
 - `/guides/github-actions-security` and `/guides/github-actions-supply-chain`
 - `/api/scan-actions`

@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 
 const cwd = '/srv/workspace/toolshield-audit';
 
-test('cli prints markdown and exits non-zero on high findings', () => {
+test('cli prints markdown and exits non-zero on medium findings', () => {
   const bad = spawnSync('node', ['bin/toolshield-audit.mjs', 'examples/vulnerable-mcp.json', '--format', 'markdown'], { cwd, encoding: 'utf8' });
   assert.equal(bad.status, 2);
   assert.match(bad.stdout, /ToolShield Audit Report/);

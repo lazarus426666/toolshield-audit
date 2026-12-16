@@ -12,14 +12,17 @@ const TEXT_HEADERS = { 'content-type': 'text/plain; charset=utf-8' };
 const HTML_HEADERS = { 'content-type': 'text/html; charset=utf-8' };
 const SVG_HEADERS = { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=86400' };
 const XML_HEADERS = { 'content-type': 'application/xml; charset=utf-8' };
-const VERSION = '1.12.0';
+const VERSION = '1.12.1';
 const INDEXNOW_KEY = 'e7b4c9a2f1d84e3b9a6c5d0f2e1b8a4c';
 const PRO_KEY_PREFIX = 'pro_key:';
 
 function securityHeaders(extra = {}) { return { ...extra, 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'strict-origin-when-cross-origin', 'content-security-policy': "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://api.stripe.com https://*.openai.azure.com https://*.azure.com" }; }
 function jsonResponse(obj, status = 200) { return new Response(JSON.stringify(obj), { status, headers: securityHeaders(JSON_HEADERS) }); }
 function htmlResponse(html, status = 200) { return new Response(html, { status, headers: securityHeaders(HTML_HEADERS) }); }
-function svgResponse(svg, status = 200, method = 'GET') { return new Response(method === 'HEAD' ? null : svg, { status, headers: securityHeaders(SVG_HEADERS) }); }
+function svgResponse(svg, status = 200, method = 'GET') {
+  const headers = securityHeaders(SVG_HEADERS);
+  return new Response(method === 'HEAD' ? null : svg, { status, headers });
+}
 function textResponse(text, status = 200) { return new Response(text, { status, headers: securityHeaders(TEXT_HEADERS) }); }
 function xmlResponse(xml, status = 200) { return new Response(xml, { status, headers: securityHeaders(XML_HEADERS) }); }
 async function readBody(request) { const buf = await request.clone().arrayBuffer(); if (buf.byteLength > MAX_BODY_BYTES) return { tooLarge: true, text: '' }; return { tooLarge: false, text: new TextDecoder().decode(buf) }; }
