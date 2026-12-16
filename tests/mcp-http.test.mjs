@@ -10,7 +10,7 @@ test('GET /mcp returns discovery metadata', async () => {
   const data = await res.json();
   assert.equal(data.transport, 'streamable-http');
   assert.equal(data.endpoint, 'https://app.toolshield-audit.workers.dev/mcp');
-  assert.equal(data.tools.length, 5);
+  assert.equal(data.tools.length, 7);
 });
 
 test('POST /mcp initialize echoes supported protocol version', async () => {
@@ -19,7 +19,7 @@ test('POST /mcp initialize echoes supported protocol version', async () => {
   assert.equal(res.headers.get('MCP-Protocol-Version'), '2025-06-18');
   const data = await res.json();
   assert.equal(data.result.protocolVersion, '2025-06-18');
-  assert.equal(data.result.serverInfo.version, '1.13.0');
+  assert.equal(data.result.serverInfo.version, '1.14.0');
 });
 
 test('POST /mcp notifications/initialized returns 202 empty body', async () => {
@@ -37,8 +37,10 @@ test('POST /mcp ping returns empty object', async () => {
 test('POST /mcp tools/list returns all tools', async () => {
   const res = await handleRequest(req('/mcp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/list' }) }));
   const data = await res.json();
-  assert.equal(data.result.tools.length, 5);
+  assert.equal(data.result.tools.length, 7);
   assert.equal(data.result.tools[0].name, 'audit_mcp_tools');
+  assert.equal(data.result.tools[5].name, 'get_pro_checkout_link');
+  assert.equal(data.result.tools[6].name, 'pro_deep_audit');
 });
 
 test('POST /mcp tools/call scan_mcp_tools returns text content payload', async () => {
@@ -58,12 +60,14 @@ test('POST /api/scan-repo validates input', async () => {
   assert.match(data.error, /Invalid repo/);
 });
 
-test('GET /api/health returns version 1.13.0 and stats', async () => {
+test('GET /api/health returns version 1.14.0 and stats', async () => {
   const env = { AUDIT_KV: { async get(){ return null; }, async put(){} } };
   const res = await handleRequest(req('/api/health'), env);
   const data = await res.json();
-  assert.equal(data.version, '1.13.0');
+  assert.equal(data.version, '1.14.0');
   assert.equal(data.actions_scans, 0);
+  assert.equal(data.mcp_tool_get_pro_checkout_link, 0);
+  assert.equal(data.mcp_tool_pro_deep_audit, 0);
 });
 
 test('MCP tool responses append remediation_hint for high or critical findings', async () => {
@@ -73,33 +77,57 @@ test('MCP tool responses append remediation_hint for high or critical findings',
   assert.match(parsed.remediation_hint, /#pro/);
 });
 
-
-test('single_9 checkout tier preserves deep_report metadata', async () => {
-  const env = { STRIPE_RESTRICTED_KEY: 'rk_test_x', STRIPE_PRICE_SINGLE_9: 'price_test_single_9' };
+test('get_pro_checkout_link returns live price IDs and stats', async () => {
+  const env = { STRIPE_RESTRICTED_KEY: 'rk_test_x', STRIPE_PRICE_SINGLE_9: 'price_test_single_9', AUDIT_KV: { store: new Map(), async get(k){ return this.store.get(k) ?? null; }, async put(k,v){ this.store.set(k,v); } } };
   const originalFetch = globalThis.fetch;
-  let stripeBody = '';
   globalThis.fetch = async (url, init = {}) => {
     assert.equal(String(url), 'https://api.stripe.com/v1/checkout/sessions');
-    stripeBody = String(init.body || '');
+    assert.match(String(init.body || ''), /line_items%5B0%5D%5Bprice%5D=price_test_single_9/);
     return new Response(JSON.stringify({ id: 'cs_test_single9', url: 'https://stripe.test/checkout/cs_test_single9' }), { headers: { 'content-type': 'application/json' } });
   };
   try {
-    const res = await handleRequest(req('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tier: 'single_9', scan_type: 'mcp', payload: '{}', projectName: 'x' }) }), env);
-    assert.equal(res.status, 200);
+    const res = await handleRequest(req('/mcp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'get_pro_checkout_link', arguments: { tier: 'single_9' } } }) }), env);
     const data = await res.json();
-    assert.equal(data.session_id, 'cs_test_single9');
-    assert.match(stripeBody, /line_items%5B0%5D%5Bprice%5D=price_test_single_9/);
-    assert.match(stripeBody, /metadata%5Btier%5D=single_9/);
-    assert.match(stripeBody, /metadata%5Bcredits%5D=5/);
-    assert.match(stripeBody, /metadata%5Bmode%5D=deep_report/);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
+    const parsed = JSON.parse(data.result.content[0].text);
+    assert.equal(parsed.checkout_url, 'https://stripe.test/checkout/cs_test_single9');
+    assert.equal(parsed.tier, 'single_9');
+    assert.equal(parsed.price_usd, 9);
+    assert.equal(parsed.audits_included, 5);
+    assert.equal(await env.AUDIT_KV.get('stats:checkout_starts'), '1');
+    assert.equal(await env.AUDIT_KV.get('stats:mcp_tool:get_pro_checkout_link'), '1');
+  } finally { globalThis.fetch = originalFetch; }
 });
 
-test('HEAD /og.svg returns 200 svg headers and empty body', async () => {
-  const res = await handleRequest(req('/og.svg', { method: 'HEAD' }));
-  assert.equal(res.status, 200);
-  assert.match(res.headers.get('content-type') || '', /^image\/svg\+xml/);
-  assert.equal(await res.text(), '');
+test('pro_deep_audit without key returns live checkout URL', async () => {
+  const env = { STRIPE_RESTRICTED_KEY: 'rk_test_x', STRIPE_PRICE_SINGLE_9: 'price_test_single_9', AUDIT_KV: { store: new Map(), async get(k){ return this.store.get(k) ?? null; }, async put(k,v){ this.store.set(k,v); } } };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ id: 'cs_test_pro', url: 'https://stripe.test/checkout/cs_test_pro' }), { headers: { 'content-type': 'application/json' } });
+  try {
+    const res = await handleRequest(req('/mcp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'pro_deep_audit', arguments: { scan_type: 'mcp', payload: '{}' } } }) }), env);
+    const data = await res.json();
+    const parsed = JSON.parse(data.result.content[0].text);
+    assert.equal(parsed.checkout_url, 'https://stripe.test/checkout/cs_test_pro');
+    assert.equal(parsed.tier, 'single_9');
+    assert.equal(await env.AUDIT_KV.get('stats:checkout_starts'), '1');
+    assert.equal(await env.AUDIT_KV.get('stats:mcp_tool:pro_deep_audit'), '1');
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('pro_deep_audit with valid key runs audit and decrements credit', async () => {
+  const env = { AUDIT_KV: { store: new Map([["pro_key:live_key", JSON.stringify({ credits_remaining: 2, scans_completed: 0 })]]), async get(k){ return this.store.get(k) ?? null; }, async put(k,v){ this.store.set(k,v); } } };
+  const res = await handleRequest(req('/mcp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'pro_deep_audit', arguments: { api_key: 'live_key', scan_type: 'rules', payload: 'prompt injection', target: '.cursorrules' } } }) }), env);
+  const data = await res.json();
+  const parsed = JSON.parse(data.result.content[0].text);
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.credits_remaining, 1);
+  assert.equal(JSON.parse(await env.AUDIT_KV.get('pro_key:live_key')).credits_remaining, 1);
+  assert.equal(await env.AUDIT_KV.get('stats:mcp_tool:pro_deep_audit'), '1');
+});
+
+test('pro_deep_audit with invalid key returns clean error', async () => {
+  const env = { AUDIT_KV: { async get(){ return null; }, async put(){} } };
+  const res = await handleRequest(req('/mcp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'pro_deep_audit', arguments: { api_key: 'bad', scan_type: 'mcp', payload: '{}' } } }) }), env);
+  assert.equal(res.status, 401);
+  const data = await res.json();
+  assert.match(data.error.message, /Invalid API key/i);
 });

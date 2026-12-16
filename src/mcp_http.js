@@ -3,7 +3,7 @@ import { scanRulesContent } from './rules_engine.js';
 import { scanWorkflowContent } from './actions_engine.js';
 import { auditText } from './docker-audit.js';
 
-export const MCP_VERSION = '1.13.0';
+export const MCP_VERSION = '1.14.0';
 const SUPPORTED_PROTOCOLS = new Set(['2025-03-26', '2025-06-18', '2024-11-05']);
 const DEFAULT_PROTOCOL = '2025-03-26';
 const APP_URL = 'https://app.toolshield-audit.workers.dev';
@@ -17,7 +17,7 @@ const MODE_CONFIG = {
   all: {
     name: 'ToolShield Audit',
     slug: 'mcp',
-    version: '1.13.0',
+    version: '1.14.0',
     endpoint: `${APP_URL}/mcp`,
     serverInfoName: 'toolshield-audit',
     tools: [
@@ -50,13 +50,25 @@ const MODE_CONFIG = {
         description: 'Scan Dockerfile or compose content for deterministic container security issues.',
         inputSchema: { type: 'object', properties: { content: { type: 'string' }, filename: { type: 'string' } }, required: ['content'] },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+      },
+      {
+        name: 'get_pro_checkout_link',
+        description: 'Create a live Stripe Checkout link for Pro Deep Audits.',
+        inputSchema: { type: 'object', properties: { tier: { type: 'string', enum: ['single_9','deep_19','bundle_49'] } } },
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }
+      },
+      {
+        name: 'pro_deep_audit',
+        description: 'Run or unlock the live Pro Deep Audit engine.',
+        inputSchema: { type: 'object', properties: { api_key: { type: 'string' }, scan_type: { type: 'string', enum: ['mcp','rules','actions','dockerfile'] }, payload: { type: 'string' }, target: { type: 'string' } }, required: ['scan_type', 'payload'] },
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
       }
     ]
   },
   rules: {
     name: 'agent-rules-lint',
     slug: 'rules',
-    version: '1.13.0',
+    version: '1.14.0',
     endpoint: `${APP_URL}/mcp/rules`,
     serverInfoName: 'agent-rules-lint',
     tools: [
@@ -77,7 +89,7 @@ const MODE_CONFIG = {
   actions: {
     name: 'actions-audit',
     slug: 'actions',
-    version: '1.13.0',
+    version: '1.14.0',
     endpoint: `${APP_URL}/mcp/actions`,
     serverInfoName: 'actions-audit',
     tools: [
@@ -98,7 +110,7 @@ const MODE_CONFIG = {
   docker: {
     name: 'docker-audit',
     slug: 'docker',
-    version: '1.13.0',
+    version: '1.14.0',
     endpoint: `${APP_URL}/mcp/docker`,
     serverInfoName: 'docker-audit',
     tools: [
@@ -163,7 +175,7 @@ async function safeFetch(url, timeoutMs = 5000, headers = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, { signal: controller.signal, headers: { 'user-agent': 'toolshield-audit/1.13.0', ...headers } });
+    return await fetch(url, { signal: controller.signal, headers: { 'user-agent': 'toolshield-audit/1.14.0', ...headers } });
   } finally {
     clearTimeout(timer);
   }
@@ -265,6 +277,121 @@ async function incrementKv(env, key) {
   } catch {}
 }
 
+
+
+async function azureChat(prompt, env = {}) {
+  if (!env?.AZURE_ENDPOINT || !env?.AZURE_API_KEY) return null;
+  const base = String(env.AZURE_ENDPOINT).replace(/\/$/, '');
+  const model = env.AZURE_MODEL || 'gpt-5.4-mini';
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+    const res = await fetch(`${base}/openai/v1/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'api-key': env.AZURE_API_KEY },
+      body: JSON.stringify({ model, max_completion_tokens: 2400, messages: [{ role: 'user', content: prompt }] }),
+      signal: controller.signal
+    });
+    clearTimeout(timer);
+    const json = await res.json();
+    return json?.choices?.[0]?.message?.content || null;
+  } catch {
+    return null;
+  }
+}
+
+export const MCP_TOOL_NAMES = [
+  'audit_mcp_tools', 'audit_agent_rules', 'audit_github_actions', 'audit_github_repo', 'audit_dockerfile', 'get_pro_checkout_link', 'pro_deep_audit'
+];
+
+const PRICE_MAP = { single_9: { price: 9, credits: 5, priceIdEnv: 'STRIPE_PRICE_SINGLE_9' }, deep_19: { price: 19, credits: 25, priceIdEnv: 'STRIPE_PRICE_DEEP_19' }, bundle_49: { price: 49, credits: 100, priceIdEnv: 'STRIPE_PRICE_BUNDLE_49' } };
+
+function checkoutPriceId(env, tier) { return env?.[PRICE_MAP[tier]?.priceIdEnv] || env?.[`STRIPE_PRICE_${tier.toUpperCase()}`] || null; }
+
+function parseProKeyRow(raw) {
+  if (!raw) return null;
+  if (typeof raw === 'string') {
+    try { return JSON.parse(raw); } catch { return null; }
+  }
+  return raw;
+}
+
+function toNumber(value, fallback = 0) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function normalizeProMode(input, body = {}) {
+  const mode = String(input || '').trim().toLowerCase();
+  if (['mcp', 'rules', 'actions', 'docker', 'dockerfile'].includes(mode)) {
+    return mode === 'dockerfile' ? 'docker' : mode;
+  }
+  if (body && typeof body.manifest === 'object' && body.manifest) return 'mcp';
+  const filename = String(body?.filename || '').toLowerCase();
+  if (filename.includes('docker')) return 'docker';
+  if (filename.includes('workflow')) return 'actions';
+  return typeof body?.content === 'string' ? 'rules' : 'mcp';
+}
+
+function deterministicRemediationFallback(mode, scan) {
+  const findings = Array.isArray(scan?.findings) ? scan.findings : [];
+  const top = findings.slice(0, 3).map((f) => `- [${String(f.severity || 'low').toUpperCase()}] ${f.message || f.title || f.ruleId || 'Review finding'}`).join('\n');
+  return [
+    `Deterministic remediation summary for ${mode} scan.`,
+    top || '- No blocking findings detected.',
+    'Address higher-severity findings first, then rerun the audit.'
+  ].join('\n');
+}
+
+function buildRemediationPack({ scanResult, target, scanType, aiRemediation }) {
+  return {
+    scan_type: scanType,
+    target: target || '',
+    summary: scanResult?.summary || '',
+    findings: Array.isArray(scanResult?.findings) ? scanResult.findings : [],
+    remediation: aiRemediation || deterministicRemediationFallback(scanType, scanResult)
+  };
+}
+
+function scheduleKvIncrement(env, ctx, key) {
+  const promise = incrementKv(env, key);
+  if (ctx?.waitUntil) ctx.waitUntil(promise);
+  return promise;
+}
+
+export async function createStripeCheckout({ tier = 'single_9', env = {}, ctx, telemetryKey = 'checkout_starts' } = {}) {
+  const cfg = PRICE_MAP[tier];
+  if (!cfg) return { ok: false, error: 'Invalid tier. Use single_9, deep_19, or bundle_49.' };
+  const restricted = env.STRIPE_RESTRICTED_KEY || env.STRIPE_SECRET_KEY;
+  if (!restricted) return { ok: false, error: 'Stripe key is unconfigured in this environment.' };
+  const priceId = checkoutPriceId(env, tier);
+  if (!priceId) return { ok: false, error: `Stripe price ID is unconfigured for tier ${tier}.` };
+  const body = new URLSearchParams({ 'mode': 'payment', 'success_url': `${APP_URL}/?pro_session={CHECKOUT_SESSION_ID}`, 'cancel_url': `${APP_URL}/#pro`, 'line_items[0][price]': priceId, 'line_items[0][quantity]': '1', 'metadata[tier]': tier, 'metadata[credits]': String(cfg.credits), 'metadata[mode]': 'deep_report', 'metadata[scan_type]': 'mcp', 'metadata[project_name]': 'ToolShield Audit' });
+  const res = await fetch('https://api.stripe.com/v1/checkout/sessions', { method: 'POST', headers: { authorization: `Bearer ${restricted}`, 'content-type': 'application/x-www-form-urlencoded' }, body });
+  const json = await res.json();
+  if (!res.ok) return { ok: false, error: json?.error?.message || 'Stripe checkout failed.' };
+  await scheduleKvIncrement(env, ctx, `stats:${telemetryKey}`);
+  if (telemetryKey !== 'checkout_starts') await scheduleKvIncrement(env, ctx, 'stats:checkout_starts');
+  return { ok: true, checkout_url: json.url || json.checkout_url || '', session_id: json.id || '', tier, price_usd: cfg.price, audits_included: cfg.credits, raw: json };
+}
+
+export async function runLiveProDeepAudit({ apiKey, scanType, payload, target, env, ctx } = {}) {
+  const key = String(apiKey || '').trim();
+  if (!key) return { ok: false, error: 'API key required.' };
+  const rowRaw = await env?.AUDIT_KV?.get?.(`pro_key:${key}`);
+  if (!rowRaw) return { ok: false, error: 'Invalid API key.' };
+  const row = parseProKeyRow(rowRaw) || {};
+  const credits = toNumber(row.credits_remaining ?? row.credits ?? 0, 0);
+  if (credits <= 0) return { ok: false, error: 'No credits remaining.' };
+  const normalizedScan = normalizeProMode(scanType, { content: payload, filename: target, manifest: scanType === 'mcp' ? {} : null });
+  const scanResult = normalizedScan === 'rules' ? scanRulesContent(payload || '', target || '.cursorrules') : normalizedScan === 'actions' ? scanWorkflowContent(payload || '', target || '.github/workflows/workflow.yml') : normalizedScan === 'docker' ? auditText(payload || '', target || 'Dockerfile') : scanInput(payload || '');
+  const aiResult = await azureChat(`You are ToolShield Audit. Return concise executive remediation plus patch plan for ${target || 'unnamed'}. Static findings JSON:
+${JSON.stringify(scanResult)}`, env);
+  const creditsRemaining = credits - 1;
+  const updated = { ...row, credits_remaining: creditsRemaining, scans_completed: toNumber(row.scans_completed, 0) + 1 };
+  await env.AUDIT_KV.put(`pro_key:${key}`, JSON.stringify(updated));
+  return { ok: true, mode: normalizedScan, scan_type: normalizedScan, score: scanResult.score, grade: scanResult.grade, summary: scanResult.summary, findings: scanResult.findings, ai_remediation: aiResult || deterministicRemediationFallback(normalizedScan, scanResult), remediation_pack: buildRemediationPack({ scanResult, target, scanType: normalizedScan, aiRemediation: aiResult }), credits_remaining: creditsRemaining, api_key: key, target };
+}
 export async function runRepoAudit(repoInput) {
   const repo = normalizeRepo(repoInput);
   if (!repo) return { ok: false, error: 'Invalid repo. Use owner/repo or https://github.com/owner/repo' };
@@ -288,7 +415,7 @@ export function getMcpDiscovery(mode = 'all') {
   };
 }
 
-export async function handleMcpRequest(request, env = {}, mode = 'all') {
+export async function handleMcpRequest(request, env = {}, mode = 'all', ctx) {
   const cfg = MODE_CONFIG[mode] || MODE_CONFIG.all;
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: responseHeaders() });
   if (request.method === 'GET') return new Response(JSON.stringify(getMcpDiscovery(mode)), { status: 200, headers: responseHeaders() });
@@ -343,10 +470,26 @@ export async function handleMcpRequest(request, env = {}, mode = 'all') {
     const score = Math.max(0, 100 - findings.reduce((sum, finding) => sum + ({ critical: 25, high: 12, medium: 5, low: 2 }[finding.severity] || 0), 0));
     const grade = score >= 90 ? 'A' : score >= 80 ? 'B' : score >= 70 ? 'C' : score >= 60 ? 'D' : score >= 50 ? 'E' : 'F';
     result = { ok: true, tool: name, scan_type: 'docker', score, grade, findings, summary: findings.length ? `${findings.length} finding(s) detected.` : 'No findings detected.' };
+  } else if (name === 'get_pro_checkout_link') {
+    const tier = ['single_9','deep_19','bundle_49'].includes(String(args.tier || 'single_9')) ? String(args.tier || 'single_9') : 'single_9';
+    const checkout = await createStripeCheckout({ tier, env, ctx, telemetryKey: 'mcp_tool_get_pro_checkout_link' });
+    if (!checkout.ok) return jsonRpcError(id, -32000, checkout.error || 'Checkout unavailable', protocolVersion, 400);
+    result = { ok: true, tool: name, ...checkout, next_step: 'After checkout, visit the activation page to get your api_key, then call pro_deep_audit.' };
+  } else if (name === 'pro_deep_audit') {
+    if (!String(args.api_key || '').trim()) {
+      const checkout = await createStripeCheckout({ tier: 'single_9', env, ctx, telemetryKey: 'mcp_tool_pro_deep_audit' });
+      if (!checkout.ok) return jsonRpcError(id, -32000, checkout.error || 'Checkout unavailable', protocolVersion, 400);
+      const message = `API key required for Pro Deep Audit. Unlock 5 AI-powered Deep Audits (executive report + SARIF 2.1.0 + copy-paste patch plan) for $9 here: ${checkout.checkout_url}`;
+      result = { ok: true, tool: name, message, ...checkout };
+    } else {
+      const live = await runLiveProDeepAudit({ apiKey: args.api_key, scanType: args.scan_type, payload: args.payload, target: args.target, env, ctx });
+      if (!live.ok) return jsonRpcError(id, -32001, live.error || 'Pro Deep Audit failed', protocolVersion, 401);
+      result = { ok: true, tool: name, ...live };
+    }
   }
 
-  await incrementKv(env, 'stats:mcp_calls');
-  await incrementKv(env, `stats:mcp_tool:${name}`);
+  await scheduleKvIncrement(env, ctx, 'stats:mcp_calls');
+  await scheduleKvIncrement(env, ctx, `stats:mcp_tool:${name}`);
   return jsonRpcResult(id, { content: [{ type: 'text', text: JSON.stringify(result) }] }, protocolVersion, 200);
 }
 
