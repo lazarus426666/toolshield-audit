@@ -44,12 +44,12 @@ const DOCKER_FILES = ['Dockerfile','dockerfile','Containerfile','docker-compose.
 const FINDING_WEIGHT = { critical: 25, high: 12, medium: 5, low: 2 };
 
 async function fetchText(url) {
-  const res = await fetch(url, { headers: { 'user-agent': 'toolshield-audit-directory-builder/1.10.0', accept: 'application/vnd.github+json', ...(process.env.GITHUB_TOKEN ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) } });
+  const res = await fetch(url, { headers: { 'user-agent': 'toolshield-audit-directory-builder/1.10.1', accept: 'application/vnd.github+json', ...(process.env.GITHUB_TOKEN ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) } });
   if (!res.ok) return null;
   return res.text();
 }
 async function fetchJson(url) {
-  const res = await fetch(url, { headers: { 'user-agent': 'toolshield-audit-directory-builder/1.10.0', accept: 'application/vnd.github+json', ...(process.env.GITHUB_TOKEN ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) } });
+  const res = await fetch(url, { headers: { 'user-agent': 'toolshield-audit-directory-builder/1.10.1', accept: 'application/vnd.github+json', ...(process.env.GITHUB_TOKEN ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) } });
   if (!res.ok) return null;
   return res.json();
 }
@@ -57,7 +57,7 @@ async function resolveBranch(owner, repo) {
   const meta = await fetchJson(`https://api.github.com/repos/${owner}/${repo}`).catch(() => null);
   if (meta?.default_branch) return meta.default_branch;
   for (const branch of ['main','master']) {
-    const res = await fetch(`https://raw.githubusercontent.com/${owner}/${repo}/${branch}/README.md`, { method: 'HEAD', headers: { 'user-agent': 'toolshield-audit-directory-builder/1.10.0' } }).catch(() => null);
+    const res = await fetch(`https://raw.githubusercontent.com/${owner}/${repo}/${branch}/README.md`, { method: 'HEAD', headers: { 'user-agent': 'toolshield-audit-directory-builder/1.10.1' } }).catch(() => null);
     if (res && res.ok) return branch;
   }
   return null;
