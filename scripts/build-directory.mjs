@@ -37,30 +37,36 @@ const REPOS = [
   ['awslabs','mcp'],
   ['mendableai','firecrawl-mcp-server']
 ];
-const RAW_CANDIDATES = ['README.md','readme.md','package.json','Dockerfile','dockerfile','server.json','.cursorrules','CLAUDE.md','AGENTS.md','mcp.json','.mcp.json','.github/copilot-instructions.md'];
-const WORKFLOW_NAMES = ['ci.yml','ci.yaml','release.yml','release.yaml','build.yml','build.yaml','test.yml','test.yaml','publish.yml','publish.yaml','docker.yml','docker.yaml','main.yml','main.yaml'];
-const APP_URL = 'https://app.toolshield-audit.workers.dev';
+const RULE_FILES = ['.cursorrules','CLAUDE.md','AGENTS.md','.github/copilot-instructions.md','.windsurfrules'];
+const MCP_FILES = ['server.json','mcp.json','.mcp.json','.cursor/mcp.json'];
+const DOCKER_FILES = ['Dockerfile','dockerfile','Containerfile','docker-compose.yml','docker-compose.yaml','compose.yml','compose.yaml'];
+const FINDING_WEIGHT = { critical: 25, high: 12, medium: 5, low: 2 };
 
 async function fetchText(url) {
-  const res = await fetch(url, { headers: { 'user-agent': 'toolshield-audit-directory-builder/1.9.0', accept: 'application/vnd.github+json' } });
+  const res = await fetch(url, { headers: { 'user-agent': 'toolshield-audit-directory-builder/1.9.1', accept: 'application/vnd.github+json' } });
   if (!res.ok) return null;
   return res.text();
 }
 async function fetchJson(url) {
-  const res = await fetch(url, { headers: { 'user-agent': 'toolshield-audit-directory-builder/1.9.0', accept: 'application/vnd.github+json' } });
+  const res = await fetch(url, { headers: { 'user-agent': 'toolshield-audit-directory-builder/1.9.1', accept: 'application/vnd.github+json' } });
   if (!res.ok) return null;
   return res.json();
 }
 async function resolveBranch(owner, repo) {
+  const meta = await fetchJson(`https://api.github.com/repos/${owner}/${repo}`).catch(() => null);
+  if (meta?.default_branch) return meta.default_branch;
   for (const branch of ['main','master']) {
-    const res = await fetch(`https://raw.githubusercontent.com/${owner}/${repo}/${branch}/README.md`, { method: 'HEAD', headers: { 'user-agent': 'toolshield-audit-directory-builder/1.9.0' } }).catch(() => null);
+    const res = await fetch(`https://raw.githubusercontent.com/${owner}/${repo}/${branch}/README.md`, { method: 'HEAD', headers: { 'user-agent': 'toolshield-audit-directory-builder/1.9.1' } }).catch(() => null);
     if (res && res.ok) return branch;
   }
   return null;
 }
 function summarizeFindings(findings) {
   const counts = { critical: 0, high: 0, medium: 0, low: 0 };
-  for (const finding of findings || []) counts[String(finding.severity || 'low').toLowerCase()] = (counts[String(finding.severity || 'low').toLowerCase()] || 0) + 1;
+  for (const finding of findings || []) {
+    const sev = String(finding.severity || 'low').toLowerCase();
+    counts[sev] = (counts[sev] || 0) + 1;
+  }
   return counts;
 }
 function topFindings(findings) {
@@ -68,58 +74,103 @@ function topFindings(findings) {
   return [...(findings || [])].sort((a, b) => (rank[b.severity] || 0) - (rank[a.severity] || 0)).slice(0, 5).map((f) => ({ ruleId: f.ruleId || f.id || 'N/A', title: f.title || f.message || 'Finding', severity: f.severity || 'low', remediation: f.remediation || f.recommendation || 'Review and harden the affected configuration.' }));
 }
 function grade(score) { return score >= 90 ? 'A' : score >= 80 ? 'B' : score >= 70 ? 'C' : score >= 60 ? 'D' : 'F'; }
-function compactAudit(entry, findings) {
-  const sev = summarizeFindings(findings);
-  return { ...entry, severityCounts: sev, topFindings: topFindings(findings) };
+function compactAudit(entry, findings) { const sev = summarizeFindings(findings); return { ...entry, severityCounts: sev, topFindings: topFindings(findings) }; }
+function normalizeSurfaceReport(surface, reportOrFindings, fileCount) {
+  if (surface === 'actions') {
+    const findings = Array.isArray(reportOrFindings?.findings) ? reportOrFindings.findings : [];
+    const penalty = Number(reportOrFindings?.summary?.score ?? 0);
+    return { surface, fileCount, findings, score: Math.max(0, 100 - penalty) };
+  }
+  if (surface === 'docker') {
+    const findings = Array.isArray(reportOrFindings) ? reportOrFindings : [];
+    const score = Math.max(0, 100 - findings.reduce((sum, f) => sum + (FINDING_WEIGHT[f.severity] || 0), 0));
+    return { surface, fileCount, findings, score };
+  }
+  const findings = Array.isArray(reportOrFindings?.findings) ? reportOrFindings.findings : [];
+  const score = Number.isFinite(reportOrFindings?.score) ? reportOrFindings.score : 100;
+  return { surface, fileCount, findings, score };
 }
-
-async function buildRepo(owner, repo) {
-  const branch = await resolveBranch(owner, repo);
-  if (!branch) return null;
-  const fetched = [];
-  for (const path of RAW_CANDIDATES) {
+function aggregateSurfaceScores(surfaceReports) {
+  if (!surfaceReports.length) return 0;
+  const totalFiles = surfaceReports.reduce((sum, r) => sum + Math.max(1, r.fileCount || 1), 0);
+  const weighted = surfaceReports.reduce((sum, r) => sum + (r.score * Math.max(1, r.fileCount || 1)), 0);
+  return Math.max(0, Math.min(100, Math.round(weighted / totalFiles)));
+}
+async function fetchCandidateFiles(owner, repo, branch) {
+  const files = [];
+  for (const path of [...RULE_FILES, ...MCP_FILES, ...DOCKER_FILES]) {
     const text = await fetchText(`https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${path}`).catch(() => null);
-    if (text) fetched.push({ path, content: text });
+    if (text) files.push({ path, content: text });
   }
   const wfListing = await fetchJson(`https://api.github.com/repos/${owner}/${repo}/contents/.github/workflows?ref=${branch}`).catch(() => null);
   if (Array.isArray(wfListing)) {
-    for (const item of wfListing.filter((x) => /\.ya?ml$/i.test(x.name)).slice(0, 4)) {
+    for (const item of wfListing.filter((x) => /\.ya?ml$/i.test(x.name)).slice(0, 10)) {
       const text = item.download_url ? await fetchText(item.download_url).catch(() => null) : null;
-      if (text) fetched.push({ path: `.github/workflows/${item.name}`, content: text });
-    }
-  } else {
-    for (const name of WORKFLOW_NAMES) {
-      const text = await fetchText(`https://raw.githubusercontent.com/${owner}/${repo}/${branch}/.github/workflows/${name}`).catch(() => null);
-      if (text) fetched.push({ path: `.github/workflows/${name}`, content: text });
+      if (text) files.push({ path: `.github/workflows/${item.name}`, content: text });
     }
   }
+  return files;
+}
+async function buildRepo(owner, repo) {
+  const branch = await resolveBranch(owner, repo);
+  if (!branch) return null;
+  const fetched = await fetchCandidateFiles(owner, repo, branch);
   if (!fetched.length) return null;
+
+  const rulesFiles = fetched.filter((file) => RULE_FILES.some((name) => file.path.toLowerCase() === name.toLowerCase()));
+  const mcpFiles = fetched.filter((file) => MCP_FILES.some((name) => file.path.toLowerCase() === name.toLowerCase()));
+  const dockerFiles = fetched.filter((file) => DOCKER_FILES.some((name) => file.path.toLowerCase() === name.toLowerCase()));
+  const workflowFiles = fetched.filter((file) => file.path.startsWith('.github/workflows/') && /\.ya?ml$/i.test(file.path));
+
   const findings = [];
-  const surfaces = [];
-  let scores = [];
-  for (const file of fetched) {
-    const lower = file.path.toLowerCase();
-    if (lower.endsWith('package.json') || lower.endsWith('server.json') || lower.endsWith('mcp.json') || lower.endsWith('.mcp.json')) {
-      const report = scanInput(file.content);
-      scores.push(report.score); surfaces.push('mcp'); findings.push(...report.findings);
-    } else if (lower.includes('.github/workflows/')) {
-      const report = scanWorkflowContent(file.content, file.path);
-      scores.push(report.score); surfaces.push('actions'); findings.push(...report.findings);
-    } else if (lower.endsWith('dockerfile') || lower.includes('dockerfile')) {
-      const report = auditText(file.content, file.path);
-      const score = Math.max(0, 100 - report.reduce((sum, f) => sum + ({ critical:25, high:12, medium:5, low:2 }[f.severity] || 0), 0));
-      scores.push(score); surfaces.push('docker'); findings.push(...report);
-    } else if (['.cursorrules','claude.md','agents.md','.github/copilot-instructions.md','readme.md'].some((x) => lower.endsWith(x))) {
+  const surfaceReports = [];
+
+  if (rulesFiles.length) {
+    const combined = [];
+    for (const file of rulesFiles) {
       const report = scanRulesContent(file.content, file.path);
-      scores.push(report.score); surfaces.push('rules'); findings.push(...report.findings);
+      combined.push(...report.findings.map((f) => ({ ...f, file: file.path, scan_type: 'rules' })));
     }
+    surfaceReports.push(normalizeSurfaceReport('rules', { findings: combined, score: Math.max(0, 100 - combined.reduce((sum, f) => sum + (FINDING_WEIGHT[f.severity] || 0), 0)) }, rulesFiles.length));
+    findings.push(...combined);
   }
-  const dedupSurfaces = [...new Set(surfaces)];
-  if (!dedupSurfaces.length) return null;
-  const score = Math.max(0, Math.round(scores.reduce((a,b)=>a+b,0) / scores.length));
+
+  if (mcpFiles.length) {
+    const combined = [];
+    let bestScore = 100;
+    for (const file of mcpFiles) {
+      const report = scanInput(file.content);
+      bestScore = Math.min(bestScore, Number.isFinite(report.score) ? report.score : 100);
+      combined.push(...report.findings.map((f) => ({ ...f, file: file.path, scan_type: 'mcp' })));
+    }
+    surfaceReports.push(normalizeSurfaceReport('mcp', { findings: combined, score: bestScore }, mcpFiles.length));
+    findings.push(...combined);
+  }
+
+  if (dockerFiles.length) {
+    const combined = [];
+    for (const file of dockerFiles) combined.push(...auditText(file.content, file.path).map((f) => ({ ...f, file: file.path, scan_type: 'docker' })));
+    surfaceReports.push(normalizeSurfaceReport('docker', combined, dockerFiles.length));
+    findings.push(...combined);
+  }
+
+  if (workflowFiles.length) {
+    const combined = [];
+    let totalPenalty = 0;
+    for (const file of workflowFiles) {
+      const report = scanWorkflowContent(file.content, file.path);
+      totalPenalty += Number(report.summary?.score ?? 0);
+      combined.push(...(report.findings || []).map((f) => ({ ...f, file: file.path, scan_type: 'actions' })));
+    }
+    surfaceReports.push(normalizeSurfaceReport('actions', { findings: combined, summary: { score: workflowFiles.length ? Math.round(totalPenalty / workflowFiles.length) : 0 } }, workflowFiles.length));
+    findings.push(...combined);
+  }
+
+  if (!surfaceReports.length) return null;
+  const score = aggregateSurfaceScores(surfaceReports);
   return compactAudit({
-    owner, repo, repoSlug: `${owner}/${repo}`, branch, score, grade: grade(score), scannedSurfaces: dedupSurfaces,
-    scannedFiles: fetched.slice(0, 10).map((f) => f.path),
+    owner, repo, repoSlug: `${owner}/${repo}`, branch, score, grade: grade(score), scannedSurfaces: surfaceReports.map((r) => r.surface),
+    scannedFiles: fetched.slice(0, 12).map((f) => f.path),
     summary: `${findings.length} automated static finding(s) across ${fetched.length} public file(s).`,
     snapshotType: 'automated-static-security-snapshot',
     snapshotLabel: 'Automated static security snapshot from public GitHub repository files.',

@@ -11,7 +11,7 @@ const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' };
 const TEXT_HEADERS = { 'content-type': 'text/plain; charset=utf-8' };
 const HTML_HEADERS = { 'content-type': 'text/html; charset=utf-8' };
 const XML_HEADERS = { 'content-type': 'application/xml; charset=utf-8' };
-const VERSION = '1.9.0';
+const VERSION = '1.9.1';
 const INDEXNOW_KEY = 'e7b4c9a2f1d84e3b9a6c5d0f2e1b8a4c';
 
 function securityHeaders(extra = {}) { return { ...extra, 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'strict-origin-when-cross-origin', 'content-security-policy': "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://api.stripe.com https://*.openai.azure.com https://*.azure.com" }; }
