@@ -58,12 +58,12 @@ test('/audit/:owner/:repo and badge route work', async () => {
   assert.equal(res.headers.get('cache-control'), 'public, max-age=300');
 });
 
-test('/api/health returns v1.8.0 with actions_scans', async () => {
+test('/api/health returns v1.10.1 with actions_scans', async () => {
   const e = env();
   await e.AUDIT_KV.put('stats:actions_scans', '2');
   const res = await handleRequest(req('/api/health'), e);
   const data = await res.json();
-  assert.equal(data.version, '1.10.0');
+  assert.equal(data.version, '1.10.1');
   assert.equal(data.actions_scans, 2);
 });
 
