@@ -58,7 +58,7 @@ test('/audit/:owner/:repo and badge route work', async () => {
   assert.equal(res.headers.get('cache-control'), 'public, max-age=300');
 });
 
-test('/api/health returns v1.6.0 with actions_scans', async () => {
+test('/api/health returns v1.8.0 with actions_scans', async () => {
   const e = env();
   await e.AUDIT_KV.put('stats:actions_scans', '2');
   const res = await handleRequest(req('/api/health'), e);
@@ -67,12 +67,19 @@ test('/api/health returns v1.6.0 with actions_scans', async () => {
   assert.equal(data.actions_scans, 2);
 });
 
-test('/api/checkout accepts actions and repo scan types', async () => {
+test('/api/checkout accepts tier/plan aliases and payload variants', async () => {
   const e = { AUDIT_KV: new KV(), STRIPE_RESTRICTED_KEY: '' };
   let res = await handleRequest(req('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ scan_type: 'actions', yaml: 'on: push', filename: '.github/workflows/ci.yml' }) }), e);
   let data = await res.json();
   assert.equal(data.request.scanType, 'actions');
-  res = await handleRequest(req('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ scan_type: 'repo', payload: 'owner/repo' }) }), e);
+  res = await handleRequest(req('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ scan_type: 'repo', plan: 'pro_starter', target: 'owner/repo' }) }), e);
   data = await res.json();
   assert.equal(data.request.scanType, 'repo');
+  assert.equal(data.request.tier, 'pro_starter');
+  assert.equal(data.url, null);
+  assert.equal(data.session_id, null);
+  res = await handleRequest(req('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tools: [{ name: 'demo' }], plan: 'team_pro' }) }), e);
+  data = await res.json();
+  assert.equal(data.request.scanType, 'mcp');
+  assert.equal(data.request.tier, 'team_pro');
 });
