@@ -19,7 +19,7 @@ test('POST /mcp initialize echoes supported protocol version', async () => {
   assert.equal(res.headers.get('MCP-Protocol-Version'), '2025-06-18');
   const data = await res.json();
   assert.equal(data.result.protocolVersion, '2025-06-18');
-  assert.equal(data.result.serverInfo.version, '1.14.1');
+  assert.equal(data.result.serverInfo.version, '1.14.2');
 });
 
 test('POST /mcp notifications/initialized returns 202 empty body', async () => {
@@ -50,7 +50,7 @@ test('POST /mcp tools/call scan_mcp_tools returns text content payload', async (
   assert.equal(data.result.content[0].type, 'text');
   const parsed = JSON.parse(data.result.content[0].text);
   assert.equal(parsed.tool, 'audit_mcp_tools');
-  assert.equal(await env.AUDIT_KV.get('stats:mcp_calls'), '1');
+  assert.equal(await env.AUDIT_KV.get('stats:mcp_calls'), null);
 });
 
 test('POST /api/scan-repo validates input', async () => {
@@ -60,11 +60,11 @@ test('POST /api/scan-repo validates input', async () => {
   assert.match(data.error, /Invalid repo/);
 });
 
-test('GET /api/health returns version 1.14.1 and stats', async () => {
+test('GET /api/health returns version 1.14.2 and stats', async () => {
   const env = { AUDIT_KV: { async get(){ return null; }, async put(){} } };
   const res = await handleRequest(req('/api/health'), env);
   const data = await res.json();
-  assert.equal(data.version, '1.14.1');
+  assert.equal(data.version, '1.14.2');
   assert.equal(data.actions_scans, 0);
   assert.equal(data.mcp_tool_get_pro_checkout_link, 0);
   assert.equal(data.mcp_tool_pro_deep_audit, 0);
@@ -93,8 +93,8 @@ test('get_pro_checkout_link returns live price IDs and stats', async () => {
     assert.equal(parsed.tier, 'single_9');
     assert.equal(parsed.price_usd, 9);
     assert.equal(parsed.audits_included, 5);
-    assert.equal(await env.AUDIT_KV.get('stats:checkout_starts'), '1');
-    assert.equal(await env.AUDIT_KV.get('stats:mcp_tool:get_pro_checkout_link'), '1');
+    assert.equal(await env.AUDIT_KV.get('stats:checkout_starts'), null);
+    assert.equal(await env.AUDIT_KV.get('stats:mcp_tool:get_pro_checkout_link'), null);
   } finally { globalThis.fetch = originalFetch; }
 });
 
@@ -108,8 +108,8 @@ test('pro_deep_audit without key returns live checkout URL', async () => {
     const parsed = JSON.parse(data.result.content[0].text);
     assert.equal(parsed.checkout_url, 'https://stripe.test/checkout/cs_test_pro');
     assert.equal(parsed.tier, 'single_9');
-    assert.equal(await env.AUDIT_KV.get('stats:checkout_starts'), '1');
-    assert.equal(await env.AUDIT_KV.get('stats:mcp_tool:pro_deep_audit'), '1');
+    assert.equal(await env.AUDIT_KV.get('stats:checkout_starts'), null);
+    assert.equal(await env.AUDIT_KV.get('stats:mcp_tool:pro_deep_audit'), null);
   } finally { globalThis.fetch = originalFetch; }
 });
 
@@ -121,7 +121,7 @@ test('pro_deep_audit with valid key runs audit and decrements credit', async () 
   assert.equal(parsed.ok, true);
   assert.equal(parsed.credits_remaining, 1);
   assert.equal(JSON.parse(await env.AUDIT_KV.get('pro_key:live_key')).credits_remaining, 1);
-  assert.equal(await env.AUDIT_KV.get('stats:mcp_tool:pro_deep_audit'), '1');
+  assert.equal(await env.AUDIT_KV.get('stats:mcp_tool:pro_deep_audit'), null);
 });
 
 test('pro_deep_audit with invalid key returns clean error', async () => {

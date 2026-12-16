@@ -8,9 +8,12 @@ import { handleRequest } from '../src/worker.js';
 import { renderHomePage, renderActionsPage, renderDockerPage, renderRulesPage } from '../src/ui.js';
 
 class KV {
-  constructor() { this.m = new Map(); }
+  constructor() {
+    this.m = new Map();
+    this.putCalls = [];
+  }
   async get(k) { return this.m.get(k) ?? null; }
-  async put(k, v) { this.m.set(k, v); }
+  async put(k, v) { this.putCalls.push([k, v]); this.m.set(k, v); }
 }
 
 function env() { return { AUDIT_KV: new KV() }; }
@@ -18,26 +21,46 @@ function req(pathname, options = {}) { return new Request(`https://app.toolshiel
 
 test('granular MCP stats track init, list, calls, and tool names once', async () => {
   const e = env();
-  await handleRequest(req('/mcp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } }) }), e);
-  await handleRequest(req('/mcp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }) }), e);
-  await handleRequest(req('/mcp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'audit_mcp_tools', arguments: { tools: [] } } }) }), e);
-  const health = await handleRequest(req('/api/health'), e);
-  const data = await health.json();
-  assert.equal(data.mcp_init, 1);
-  assert.equal(data.mcp_list, 1);
-  assert.equal(data.mcp_calls, 1);
-  assert.equal(data.mcp_tool_audit_mcp_tools, 1);
+  const logs = [];
+  const orig = console.log;
+  console.log = (...args) => { logs.push(args.map((v) => String(v)).join(' ')); };
+  try {
+    await handleRequest(req('/mcp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } }) }), e);
+    await handleRequest(req('/mcp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }) }), e);
+    await handleRequest(req('/mcp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'audit_mcp_tools', arguments: { tools: [] } } }) }), e);
+  } finally {
+    console.log = orig;
+  }
+  assert.deepEqual(e.AUDIT_KV.putCalls, []);
+  const telemetry = logs.map((line) => {
+    try { return JSON.parse(line); } catch { return null; }
+  }).filter((row) => row?.event === 'telemetry');
+  assert.equal(telemetry.filter((row) => row.metric === 'mcp_init').length, 1);
+  assert.equal(telemetry.filter((row) => row.metric === 'mcp_list').length, 1);
+  assert.equal(telemetry.filter((row) => row.metric === 'mcp_calls').length, 1);
+  assert.equal(telemetry.filter((row) => row.metric === 'mcp_tool:audit_mcp_tools').length, 1);
 });
 
 test('ctx.waitUntil is used for background stat bumping on directory', async () => {
   const e = env();
   const waits = [];
-  const ctx = { waitUntil(p) { waits.push(p); } };
-  const res = await handleRequest(req('/directory'), e, ctx);
-  assert.equal(res.status, 200);
-  assert.equal(waits.length > 0, true);
-  await Promise.all(waits);
-  assert.equal(await e.AUDIT_KV.get('stats:directory_views'), '1');
+  const logs = [];
+  const orig = console.log;
+  console.log = (...args) => { logs.push(args.map((v) => String(v)).join(' ')); };
+  try {
+    const ctx = { waitUntil(p) { waits.push(p); } };
+    const res = await handleRequest(req('/directory'), e, ctx);
+    assert.equal(res.status, 200);
+    assert.equal(waits.length > 0, true);
+    await Promise.all(waits);
+  } finally {
+    console.log = orig;
+  }
+  assert.deepEqual(e.AUDIT_KV.putCalls, []);
+  const telemetry = logs.map((line) => {
+    try { return JSON.parse(line); } catch { return null; }
+  }).filter((row) => row?.event === 'telemetry');
+  assert.equal(telemetry.filter((row) => row.metric === 'directory_views').length, 1);
 });
 
 test('CLI auto-detect scan-type writes SARIF and emits CTA on high findings', () => {

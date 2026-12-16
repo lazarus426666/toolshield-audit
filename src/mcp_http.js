@@ -3,7 +3,7 @@ import { scanRulesContent } from './rules_engine.js';
 import { scanWorkflowContent } from './actions_engine.js';
 import { auditText } from './docker-audit.js';
 
-export const MCP_VERSION = '1.14.1';
+export const MCP_VERSION = '1.14.2';
 const SUPPORTED_PROTOCOLS = new Set(['2025-03-26', '2025-06-18', '2024-11-05']);
 const DEFAULT_PROTOCOL = '2025-03-26';
 const APP_URL = 'https://app.toolshield-audit.workers.dev';
@@ -17,7 +17,7 @@ const MODE_CONFIG = {
   all: {
     name: 'ToolShield Audit',
     slug: 'mcp',
-    version: '1.14.1',
+    version: '1.14.2',
     endpoint: `${APP_URL}/mcp`,
     serverInfoName: 'toolshield-audit',
     tools: [
@@ -68,7 +68,7 @@ const MODE_CONFIG = {
   rules: {
     name: 'agent-rules-lint',
     slug: 'rules',
-    version: '1.14.1',
+    version: '1.14.2',
     endpoint: `${APP_URL}/mcp/rules`,
     serverInfoName: 'agent-rules-lint',
     tools: [
@@ -89,7 +89,7 @@ const MODE_CONFIG = {
   actions: {
     name: 'actions-audit',
     slug: 'actions',
-    version: '1.14.1',
+    version: '1.14.2',
     endpoint: `${APP_URL}/mcp/actions`,
     serverInfoName: 'actions-audit',
     tools: [
@@ -110,7 +110,7 @@ const MODE_CONFIG = {
   docker: {
     name: 'docker-audit',
     slug: 'docker',
-    version: '1.14.1',
+    version: '1.14.2',
     endpoint: `${APP_URL}/mcp/docker`,
     serverInfoName: 'docker-audit',
     tools: [
@@ -175,7 +175,7 @@ async function safeFetch(url, timeoutMs = 5000, headers = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, { signal: controller.signal, headers: { 'user-agent': 'toolshield-audit/1.14.1', ...headers } });
+    return await fetch(url, { signal: controller.signal, headers: { 'user-agent': 'toolshield-audit/1.14.2', ...headers } });
   } finally {
     clearTimeout(timer);
   }
@@ -269,15 +269,10 @@ function mergeReports(repo, fetched) {
   });
 }
 
-async function incrementKv(env, key) {
-  if (!env?.AUDIT_KV?.get || !env?.AUDIT_KV?.put) return;
-  try {
-    const current = Number(await env.AUDIT_KV.get(key) || '0');
-    await env.AUDIT_KV.put(key, String(current + 1));
-  } catch {}
-}
-
-
+async function kvPut(env, key, value, ttl) { if (env.AUDIT_KV?.put) await env.AUDIT_KV.put(key, value, ttl ? { expirationTtl: ttl } : undefined); }
+async function safeKvPut(env, key, value, ttl) { try { await kvPut(env, key, value, ttl); return true; } catch { return false; } }
+function logTelemetry(metric, extra = {}) { console.log(JSON.stringify({ event: 'telemetry', metric, ts: Date.now(), ...extra })); }
+async function incrementKv(env, key, extra = {}) { logTelemetry(key.replace(/^stats:/, ''), extra); return false; }
 
 async function azureChat(prompt, env = {}) {
   if (!env?.AZURE_ENDPOINT || !env?.AZURE_API_KEY) return null;
@@ -305,6 +300,45 @@ export const MCP_TOOL_NAMES = [
 ];
 
 const PRICE_MAP = { single_9: { price: 9, credits: 5, priceIdEnv: 'STRIPE_PRICE_SINGLE_9' }, deep_19: { price: 19, credits: 25, priceIdEnv: 'STRIPE_PRICE_DEEP_19' }, bundle_49: { price: 49, credits: 100, priceIdEnv: 'STRIPE_PRICE_BUNDLE_49' } };
+
+
+const STATELESS_KEY_PREFIX = 'ts_live_s1';
+function bytesToBase64Url(bytes) { return Buffer.from(bytes).toString('base64url'); }
+function textToBase64Url(text) { return Buffer.from(String(text)).toString('base64url'); }
+function base64UrlToText(text) { return Buffer.from(String(text), 'base64url').toString('utf8'); }
+async function importHmacKey(secret) { return crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); }
+function statelessSigningSecret(env = {}) { return String(env.TOOLSHIELD_STATELESS_KEY_SECRET || env.STRIPE_RESTRICTED_KEY || env.STRIPE_SECRET_KEY || ''); }
+async function signStatelessPayload(payload, env = {}) { const secret = statelessSigningSecret(env); if (!secret) return ''; const key = await importHmacKey(secret); const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payload)); return bytesToBase64Url(new Uint8Array(sig)); }
+async function mintStatelessProKey(record, env = {}) { const payload = textToBase64Url(JSON.stringify(record)); const sig = await signStatelessPayload(payload, env); return sig ? `${STATELESS_KEY_PREFIX}.${payload}.${sig}` : ''; }
+async function verifyStatelessProKey(token, env = {}) { const parts = String(token || '').split('.'); if (parts.length !== 3 || parts[0] !== STATELESS_KEY_PREFIX) return null; const payload = parts[1]; const sig = parts[2]; const expected = await signStatelessPayload(payload, env); if (!expected || expected !== sig) return null; try { return JSON.parse(base64UrlToText(payload)); } catch { return null; } }
+function parseJsonValue(value, fallback = null) { if (!value) return fallback; try { return JSON.parse(value); } catch { return fallback; } }
+async function stripeSession(sessionId, env = {}) { const key = env.STRIPE_RESTRICTED_KEY || env.STRIPE_SECRET_KEY || ''; const res = await fetch(`https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`, { headers: { authorization: `Bearer ${key}` } }); return res.json(); }
+async function buildPaidRecordFromSession(sessionId, env = {}) { const session = await stripeSession(sessionId, env); if (session?.payment_status !== 'paid') return null; const meta = session.metadata || {}; const tier = String(meta.tier || 'deep_19'); const creditsTotal = toNumber(meta.credits, tier === 'single_9' ? 5 : tier === 'deep_19' ? 25 : 100); return { key: '', tier, credits_total: creditsTotal, credits_remaining: creditsTotal, session_id: sessionId, created_at: new Date().toISOString(), scans_completed: 0, target: String(meta.target || ''), scan_type: String(meta.scan_type || 'mcp'), project_name: String(meta.project_name || ''), audit_id: String(meta.audit_id || '') }; }
+async function getProKeyRecord(env = {}, apiKey) {
+  if (!apiKey) return null;
+  const key = String(apiKey);
+  if (key.startsWith(`${STATELESS_KEY_PREFIX}.`)) return await verifyStatelessProKey(key, env);
+  let kvRaw = null;
+  try {
+    kvRaw = await env?.AUDIT_KV?.get?.(`pro_key:${key}`);
+  } catch {}
+  const kvRecord = parseProKeyRow(kvRaw);
+  if (kvRecord) return kvRecord;
+  return null;
+}
+async function ensurePaidApiKey(sessionId, env = {}) { const existing = parseJsonValue(await env?.AUDIT_KV?.get?.(`pro_session:${sessionId}`), null); if (existing?.key) { const record = await getProKeyRecord(env, existing.key); if (record) return { api_key: existing.key, record, stateless: false }; }
+  const record = await buildPaidRecordFromSession(sessionId, env); if (!record) return null;
+  const kvKey = `ts_live_${crypto.randomUUID().replace(/-/g, '')}`;
+  record.key = kvKey;
+  const statelessKey = await mintStatelessProKey(record, env);
+  const storedKey = await safeKvPut(env, `pro_key:${kvKey}`, JSON.stringify(record), 31536000);
+  const linked = await safeKvPut(env, `pro_session:${sessionId}`, JSON.stringify({ key: kvKey }), 31536000);
+  if (storedKey && linked) return { api_key: kvKey, record, stateless: false };
+  if (!statelessKey) return null;
+  record.key = statelessKey;
+  return { api_key: statelessKey, record, stateless: true };
+}
+
 
 function checkoutPriceId(env, tier) { return env?.[PRICE_MAP[tier]?.priceIdEnv] || env?.[`STRIPE_PRICE_${tier.toUpperCase()}`] || null; }
 
@@ -378,9 +412,8 @@ export async function createStripeCheckout({ tier = 'single_9', env = {}, ctx, t
 export async function runLiveProDeepAudit({ apiKey, scanType, payload, target, env, ctx } = {}) {
   const key = String(apiKey || '').trim();
   if (!key) return { ok: false, error: 'API key required.' };
-  const rowRaw = await env?.AUDIT_KV?.get?.(`pro_key:${key}`);
-  if (!rowRaw) return { ok: false, error: 'Invalid API key.' };
-  const row = parseProKeyRow(rowRaw) || {};
+  const row = await getProKeyRecord(env, key);
+  if (!row) return { ok: false, error: 'Invalid API key.' };
   const credits = toNumber(row.credits_remaining ?? row.credits ?? 0, 0);
   if (credits <= 0) return { ok: false, error: 'No credits remaining.' };
   const normalizedScan = normalizeProMode(scanType, { content: payload, filename: target, manifest: scanType === 'mcp' ? {} : null });
@@ -389,7 +422,8 @@ export async function runLiveProDeepAudit({ apiKey, scanType, payload, target, e
 ${JSON.stringify(scanResult)}`, env);
   const creditsRemaining = credits - 1;
   const updated = { ...row, credits_remaining: creditsRemaining, scans_completed: toNumber(row.scans_completed, 0) + 1 };
-  await env.AUDIT_KV.put(`pro_key:${key}`, JSON.stringify(updated));
+  await safeKvPut(env, `pro_key:${key}`, JSON.stringify(updated));
+  if (key !== updated.key) await safeKvPut(env, `pro_key:${updated.key}`, JSON.stringify(updated));
   return { ok: true, mode: normalizedScan, scan_type: normalizedScan, score: scanResult.score, grade: scanResult.grade, summary: scanResult.summary, findings: scanResult.findings, ai_remediation: aiResult || deterministicRemediationFallback(normalizedScan, scanResult), remediation_pack: buildRemediationPack({ scanResult, target, scanType: normalizedScan, aiRemediation: aiResult }), credits_remaining: creditsRemaining, api_key: key, target };
 }
 export async function runRepoAudit(repoInput) {
@@ -476,21 +510,29 @@ export async function handleMcpRequest(request, env = {}, mode = 'all', ctx) {
     if (!checkout.ok) return jsonRpcError(id, -32000, checkout.error || 'Checkout unavailable', protocolVersion, 400);
     result = { ok: true, tool: name, ...checkout, next_step: 'After checkout, visit the activation page to get your api_key, then call pro_deep_audit.' };
   } else if (name === 'pro_deep_audit') {
-    if (!String(args.api_key || '').trim()) {
+    let apiKey = String(args.api_key || '').trim();
+    let directSessionFlow = false;
+    if (!apiKey && String(args.session_id || '').trim()) {
+      const ensured = await ensurePaidApiKey(String(args.session_id).trim(), env);
+      if (!ensured) return jsonRpcError(id, -32001, 'Checkout session is not paid', protocolVersion, 402);
+      apiKey = ensured.api_key;
+      directSessionFlow = true;
+    }
+    if (!apiKey) {
       const checkout = await createStripeCheckout({ tier: 'single_9', env, ctx, telemetryKey: 'mcp_tool_pro_deep_audit' });
       if (!checkout.ok) return jsonRpcError(id, -32000, checkout.error || 'Checkout unavailable', protocolVersion, 400);
       const message = `API key required for Pro Deep Audit. Unlock 5 AI-powered Deep Audits (executive report + SARIF 2.1.0 + copy-paste patch plan) for $9 here: ${checkout.checkout_url}`;
       result = { ok: true, tool: name, message, ...checkout };
     } else {
-      const live = await runLiveProDeepAudit({ apiKey: args.api_key, scanType: args.scan_type, payload: args.payload, target: args.target, env, ctx });
+      const live = await runLiveProDeepAudit({ apiKey, scanType: args.scan_type, payload: args.payload, target: args.target, env, ctx });
       if (!live.ok) return jsonRpcError(id, -32001, live.error || 'Pro Deep Audit failed', protocolVersion, 401);
-      result = { ok: true, tool: name, ...live };
+      result = directSessionFlow ? { ok: true, ...live, api_key: apiKey } : { ok: true, tool: name, ...live, api_key: apiKey };
     }
   }
 
   await scheduleKvIncrement(env, ctx, 'stats:mcp_calls');
   await scheduleKvIncrement(env, ctx, `stats:mcp_tool:${name}`);
-  return jsonRpcResult(id, { content: [{ type: 'text', text: JSON.stringify(result) }] }, protocolVersion, 200);
+  return jsonRpcResult(id, { ...result, content: [{ type: 'text', text: JSON.stringify(result) }] }, protocolVersion, 200);
 }
 
 export { validOwnerRepo };
