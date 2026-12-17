@@ -43,6 +43,8 @@ Open the live scanner at:
 
 https://app.toolshield-audit.workers.dev
 
+If you want the hosted AI rules scanner next, open https://app.toolshield-audit.workers.dev/rules. If you want paid checkout details next, jump to the Pro pricing section below.
+
 ## v1.13.0 endpoints
 - `/actions`
 - `/guides/github-actions-security` and `/guides/github-actions-supply-chain`
