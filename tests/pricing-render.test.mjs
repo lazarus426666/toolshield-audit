@@ -42,6 +42,11 @@ function assertPricingSection(html, sectionLabel) {
   const buttons = getCheckoutButtons(html);
   assert.equal(buttons.length, PAID_OFFERS.length, `${sectionLabel}: should render exactly three pricing buttons`);
   assert.deepEqual(buttons.map((button) => button.label), PAID_OFFERS.map((offer) => offer.label), `${sectionLabel}: checkout button labels should match expected paid offers once each`);
+  if (sectionLabel === 'home') {
+    const purchaseExplanation = 'After checkout, return here and copy your Pro API key. Use it with the Pro audit API to run the audits in your pack.';
+    const explanationMatches = html.split(purchaseExplanation).length - 1;
+    assert.equal(explanationMatches, 4, 'home: should repeat the purchase explanation in the activation area and before each purchase button');
+  }
 
   const jsonLd = getJsonLd(html);
   assert.equal(jsonLd['@type'], 'SoftwareApplication');
