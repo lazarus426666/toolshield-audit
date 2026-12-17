@@ -7,19 +7,19 @@ const PAID_OFFERS = [
     label: 'Instant Deep Audit + Fix Patch — $9 for 5 Pro audits',
     price: '9',
     priceCurrency: 'USD',
-    name: 'Instant Deep Audit + Fix Patch'
+    name: '5 Pro audits'
   },
   {
     label: 'Deep Audit — $19 for 25 Pro audits',
     price: '19',
     priceCurrency: 'USD',
-    name: 'Deep Audit'
+    name: '25 Pro audits'
   },
   {
     label: 'Bundle Pack — $49 for 100 Pro audits',
     price: '49',
     priceCurrency: 'USD',
-    name: 'Bundle Pack'
+    name: '100 Pro audits'
   }
 ];
 
