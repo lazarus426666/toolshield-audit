@@ -74,3 +74,11 @@ test('renderActionsPage presents visible free scanner label once, pricing button
 test('renderDockerPage presents visible free scanner label once, pricing buttons once in its paid offers section, and free structured data', () => {
   assertPricingSection(renderDockerPage('https://example.com'), 'docker');
 });
+
+
+test('renderHomePage hero pro link targets matching #pro section and references the $9 tier', () => {
+  const html = renderHomePage('https://example.com');
+  assert.match(html, /<a class="secondary" href="#pro">View Pro pricing — from \$9<\/a>/);
+  assert.match(html, /<section id="pro" class="panel">/);
+  assert.match(html, /Instant Deep Audit \+ Fix Patch — \$9 for 5 Pro audits/);
+});
