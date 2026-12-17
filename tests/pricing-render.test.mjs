@@ -85,6 +85,22 @@ test('renderDockerPage presents visible free scanner label once, pricing buttons
 });
 
 
+
+
+test('pricing buttons expose descriptive accessible names with buy, plan, price, and quantity context', () => {
+  for (const [sectionLabel, html] of [
+    ['home', renderHomePage('https://example.com')],
+    ['actions', renderActionsPage('https://example.com')],
+    ['docker', renderDockerPage('https://example.com')]
+  ]) {
+    const ariaLabels = [...html.matchAll(/<button\b[^>]*class="[^"]*\bcheckout-btn\b[^"]*"[^>]*aria-label="([^"]+)"[^>]*>/g)].map((match) => match[1]);
+    assert.deepEqual(
+      ariaLabels,
+      PAID_OFFERS.map((offer) => `Buy ${offer.label}`),
+      `${sectionLabel}: checkout buttons should expose contextual accessible names`
+    );
+  }
+});
 test('renderHomePage hero pro link targets matching #pro section and references the $9 tier', () => {
   const html = renderHomePage('https://example.com');
   assert.match(html, /<a class="secondary" href="#pro">View Pro pricing — from \$9<\/a>/);
