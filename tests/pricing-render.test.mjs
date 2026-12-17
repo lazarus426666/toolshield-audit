@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { renderHomePage, renderActionsPage, renderDockerPage } from '../src/ui.js';
+
+const PAID_OFFERS = [
+  {
+    label: 'Instant Deep Audit + Fix Patch — $9 for 5 Pro audits',
+    price: '9',
+    priceCurrency: 'USD',
+    name: 'Instant Deep Audit + Fix Patch'
+  },
+  {
+    label: 'Deep Audit — $19 for 25 Pro audits',
+    price: '19',
+    priceCurrency: 'USD',
+    name: 'Deep Audit'
+  },
+  {
+    label: 'Bundle Pack — $49 for 100 Pro audits',
+    price: '49',
+    priceCurrency: 'USD',
+    name: 'Bundle Pack'
+  }
+];
+
+function getJsonLd(html) {
+  const match = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+  assert.ok(match, 'expected JSON-LD script');
+  return JSON.parse(match[1]);
+}
+
+function getCheckoutButtons(html) {
+  return [...html.matchAll(/<button\b[^>]*class="[^"]*\bcheckout-btn\b[^"]*"[^>]*>([\s\S]*?)<\/button>/g)].map((match) => ({
+    tag: match[0].replace(/\s+/g, ' ').trim(),
+    label: match[1].replace(/\s+/g, ' ').trim()
+  }));
+}
+
+function assertPricingSection(html, sectionLabel) {
+  const buttons = getCheckoutButtons(html);
+  assert.equal(buttons.length, PAID_OFFERS.length, `${sectionLabel}: should render exactly three pricing buttons`);
+  assert.deepEqual(buttons.map((button) => button.label), PAID_OFFERS.map((offer) => offer.label), `${sectionLabel}: checkout button labels should match expected paid offers once each`);
+
+  const jsonLd = getJsonLd(html);
+  assert.equal(jsonLd['@type'], 'SoftwareApplication');
+  assert.ok(Array.isArray(jsonLd.offers), `${sectionLabel}: expected JSON-LD offers array`);
+
+  const freeOffer = jsonLd.offers.find((offer) => offer?.price === '0');
+  assert.deepEqual(freeOffer, {
+    '@type': 'Offer',
+    price: '0',
+    priceCurrency: 'USD',
+    name: 'Free Live Scanner'
+  }, `${sectionLabel}: free offer should be present in JSON-LD`);
+
+  const paidOffers = jsonLd.offers.filter((offer) => offer?.price !== '0');
+  assert.deepEqual(
+    paidOffers.map(({ '@type': type, price, priceCurrency, name }) => ({ '@type': type, price, priceCurrency, name })),
+    PAID_OFFERS.map(({ price, priceCurrency, name }) => ({ '@type': 'Offer', price, priceCurrency, name })),
+    `${sectionLabel}: JSON-LD paid offers should match rendered pricing buttons`
+  );
+}
+
+test('renderHomePage presents exactly three paid offer buttons and free structured data', () => {
+  assertPricingSection(renderHomePage('https://example.com'), 'home');
+});
+
+test('renderActionsPage presents pricing buttons once in its paid offers section and free structured data', () => {
+  assertPricingSection(renderActionsPage('https://example.com'), 'actions');
+});
+
+test('renderDockerPage presents pricing buttons once in its paid offers section and free structured data', () => {
+  assertPricingSection(renderDockerPage('https://example.com'), 'docker');
+});
