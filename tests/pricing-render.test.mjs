@@ -45,7 +45,11 @@ function assertPricingSection(html, sectionLabel) {
   if (sectionLabel === 'home') {
     const purchaseExplanation = 'After checkout, return here and copy your Pro API key. Use it with the Pro audit API to run the audits in your pack.';
     const explanationMatches = html.split(purchaseExplanation).length - 1;
-    assert.equal(explanationMatches, 4, 'home: should repeat the purchase explanation in the activation area and before each purchase button');
+    assert.equal(explanationMatches, 1, 'home: should render the purchase explanation exactly once');
+    const explanationIndex = html.indexOf(purchaseExplanation);
+    assert.notEqual(explanationIndex, -1, 'home: should include the purchase explanation');
+    const firstButtonIndex = html.indexOf('Instant Deep Audit + Fix Patch — $9 for 5 Pro audits');
+    assert.ok(explanationIndex < firstButtonIndex, 'home: should place the purchase explanation before the pricing buttons');
   }
 
   const jsonLd = getJsonLd(html);
