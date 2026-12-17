@@ -82,3 +82,10 @@ test('renderHomePage hero pro link targets matching #pro section and references 
   assert.match(html, /<section id="pro" class="panel">/);
   assert.match(html, /Instant Deep Audit \+ Fix Patch — \$9 for 5 Pro audits/);
 });
+
+
+test('renderHomePage explains the $9 pack with supported download copy', () => {
+  const html = renderHomePage('https://example.com');
+  assert.match(html, /<h3>What does the \$9 pack include\?<\/h3>/);
+  assert.match(html, /You can run five Pro audits\. Each includes an executive report, SARIF 2\.1\.0, and Fix Patch &amp; CI Gate downloads\./);
+});
