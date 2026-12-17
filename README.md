@@ -57,4 +57,4 @@ https://app.toolshield-audit.workers.dev
 
 ## Pro CI/CD API Keys
 
-Paid Pro checkout uses `POST /api/checkout` with `tier: "single_9"`, `tier: "deep_19"`, or `tier: "bundle_49"` to buy a Pro API key, then activate it with `GET /api/pro/activate?session_id=...`. Activated keys can call `/api/pro/status` and `/api/pro/audit` for deterministic scans, AI remediation, and CI gating.
+Paid Pro checkout uses `POST /api/checkout` with `tier: "single_9"`, `tier: "deep_19"`, or `tier: "bundle_49"` to buy a Pro API key. Pricing is 5 Pro audits for $9, 25 Pro audits for $19, or 100 Pro audits for $49. Then activate it with `GET /api/pro/activate?session_id=...`. Activated keys can call `/api/pro/status` and `/api/pro/audit` for deterministic scans, AI remediation, and CI gating.
