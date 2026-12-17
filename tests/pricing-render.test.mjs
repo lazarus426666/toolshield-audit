@@ -37,6 +37,8 @@ function getCheckoutButtons(html) {
 }
 
 function assertPricingSection(html, sectionLabel) {
+  const freeLabelMatches = html.match(/>\s*Free Live Scanner — \$0\s*</g) || [];
+  assert.equal(freeLabelMatches.length, 1, `${sectionLabel}: should render the visible free scanner label exactly once`);
   const buttons = getCheckoutButtons(html);
   assert.equal(buttons.length, PAID_OFFERS.length, `${sectionLabel}: should render exactly three pricing buttons`);
   assert.deepEqual(buttons.map((button) => button.label), PAID_OFFERS.map((offer) => offer.label), `${sectionLabel}: checkout button labels should match expected paid offers once each`);
@@ -61,14 +63,14 @@ function assertPricingSection(html, sectionLabel) {
   );
 }
 
-test('renderHomePage presents exactly three paid offer buttons and free structured data', () => {
+test('renderHomePage presents visible free scanner label once, exactly three paid offer buttons, and free structured data', () => {
   assertPricingSection(renderHomePage('https://example.com'), 'home');
 });
 
-test('renderActionsPage presents pricing buttons once in its paid offers section and free structured data', () => {
+test('renderActionsPage presents visible free scanner label once, pricing buttons once in its paid offers section, and free structured data', () => {
   assertPricingSection(renderActionsPage('https://example.com'), 'actions');
 });
 
-test('renderDockerPage presents pricing buttons once in its paid offers section and free structured data', () => {
+test('renderDockerPage presents visible free scanner label once, pricing buttons once in its paid offers section, and free structured data', () => {
   assertPricingSection(renderDockerPage('https://example.com'), 'docker');
 });
