@@ -12,7 +12,7 @@ const TEXT_HEADERS = { 'content-type': 'text/plain; charset=utf-8' };
 const HTML_HEADERS = { 'content-type': 'text/html; charset=utf-8' };
 const SVG_HEADERS = { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=86400' };
 const XML_HEADERS = { 'content-type': 'application/xml; charset=utf-8' };
-const VERSION = '1.14.5';
+const VERSION = '1.14.6';
 const INDEXNOW_KEY = 'e7b4c9a2f1d84e3b9a6c5d0f2e1b8a4c';
 const PRO_KEY_PREFIX = 'pro_key:';
 
