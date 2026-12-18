@@ -61,10 +61,12 @@ Try the [hosted AI rules scanner](https://app.toolshield-audit.workers.dev/rules
 
 Paid Pro checkout uses `POST /api/checkout` with `tier: "single_9"`, `tier: "deep_19"`, or `tier: "bundle_49"` to buy a Pro API key.
 
-| tier | Pro audit packs | USD total |
-| --- | ---: | ---: |
-| `single_9` | 5 | $9 |
-| `deep_19` | 25 | $19 |
-| `bundle_49` | 100 | $49 |
+| tier | Pro audits per pack | USD total | USD per audit if fully used |
+| --- | ---: | ---: | ---: |
+| `single_9` | 5 | $9 | $1.80 |
+| `deep_19` | 25 | $19 | $0.76 |
+| `bundle_49` | 100 | $49 | $0.49 |
+
+For 25 audits, one $19 pack costs $26 less than five $9 packs.
 
 Then activate it with `GET /api/pro/activate?session_id=...`. Activated keys can call `/api/pro/status` and `/api/pro/audit` for deterministic scans, AI remediation, and CI gating.
