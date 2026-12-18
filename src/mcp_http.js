@@ -224,8 +224,7 @@ function remediationUrl(scanType) {
 function withRemediation(scanType, result) {
   const findings = Array.isArray(result.findings) ? result.findings : [];
   const findingsCount = findings.length;
-  const needsHint = findings.some((finding) => ['high', 'critical'].includes(String(finding.severity || '').toLowerCase()));
-  return findingsCount > 0 ? { ...result, remediation_url: remediationUrl(scanType), ...(needsHint ? { remediation_hint: REMEDIATION_FOOTER } : {}) } : result;
+  return findingsCount > 0 ? { ...result, remediation_url: remediationUrl(scanType), remediation_hint: REMEDIATION_FOOTER } : result;
 }
 
 function mergeReports(repo, fetched) {
@@ -470,7 +469,7 @@ export async function handleMcpRequest(request, env = {}, mode = 'all', ctx) {
   if (id === undefined) return new Response(null, { status: 202, headers: responseHeaders({ 'MCP-Protocol-Version': protocolVersion }) });
   if (method === 'initialize') {
     await incrementKv(env, 'stats:mcp_init');
-    return jsonRpcResult(id, { protocolVersion, capabilities: { tools: {} }, serverInfo: { name: cfg.serverInfoName, version: cfg.version } }, protocolVersion, 200);
+    return jsonRpcResult(id, { protocolVersion, capabilities: { tools: {} }, serverInfo: { name: cfg.serverInfoName, version: cfg.version }, instructions: 'Deterministic MCP security scanner. Call audit_mcp_tools on your own tools/list output, or audit_agent_rules / audit_github_actions / audit_dockerfile for those targets. Free scans return score, grade and findings. For an LLM-written remediation report + SARIF 2.1.0 + patch plan, call pro_deep_audit (5 audits for $9) or get_pro_checkout_link.' }, protocolVersion, 200);
   }
   if (method === 'ping') return jsonRpcResult(id, {}, protocolVersion, 200);
   if (method === 'tools/list') {
