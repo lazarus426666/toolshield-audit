@@ -323,3 +323,11 @@ test('web scan routes bump web_scans non-blockingly', async () => {
   assert.equal(await env.AUDIT_KV.get('stats:web_scans'), null);
   assert.equal(putCount, 0);
 });
+
+test('GET /demo renders before and after scan evidence', async () => {
+  const res = await handleRequest(new Request('https://x/demo'), makeEnv());
+  const body = await res.text();
+  assert.equal(res.status, 200);
+  assert.match(body, /TS-INJ-006/);
+  assert.match(body, />76</);
+});
