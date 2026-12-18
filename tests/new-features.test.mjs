@@ -170,6 +170,31 @@ test('POST /api/pro/deep-audit returns full remediation pack without Azure', asy
   assert.ok(data.remediation_pack.ci_workflow);
 });
 
+
+
+test('POST /api/pro/deep-audit dockerfile alias returns findings and non-zero score for insecure Dockerfile', async () => {
+  const envObj = env();
+  await envObj.AUDIT_KV.put('pro_key:ts_live_deep1234567890abcdef1234567890', JSON.stringify({ key: 'ts_live_deep1234567890abcdef1234567890', tier: 'deep_19', credits_total: 25, credits_remaining: 5, scans_completed: 0, created_at: '2026-01-01T00:00:00.000Z' }));
+  globalThis.fetch = async (url) => { throw new Error(`unexpected fetch ${url}`); };
+  const res = await handleRequest(new Request('https://x/api/pro/deep-audit', { method: 'POST', body: JSON.stringify({ api_key: 'ts_live_deep1234567890abcdef1234567890', mode: 'dockerfile', filename: 'Dockerfile', content: 'ENV API_KEY=sk_live_1234567890abcdef\nUSER root\nEXPOSE 22\nFROM node:20' }) }), envObj);
+  const data = await res.json();
+  assert.equal(res.status, 200);
+  assert.ok(data.findings.length > 0);
+  assert.notEqual(data.score, 0);
+});
+
+test('POST /api/pro/deep-audit dockerfile alias returns clean score and grade A for minimal clean Dockerfile', async () => {
+  const envObj = env();
+  await envObj.AUDIT_KV.put('pro_key:ts_live_clean1234567890abcdef123456789', JSON.stringify({ key: 'ts_live_clean1234567890abcdef123456789', tier: 'deep_19', credits_total: 25, credits_remaining: 5, scans_completed: 0, created_at: '2026-01-01T00:00:00.000Z' }));
+  globalThis.fetch = async (url) => { throw new Error(`unexpected fetch ${url}`); };
+  const res = await handleRequest(new Request('https://x/api/pro/deep-audit', { method: 'POST', body: JSON.stringify({ api_key: 'ts_live_clean1234567890abcdef123456789', mode: 'dockerfile', filename: 'Dockerfile', content: 'FROM node:20@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nUSER node\nHEALTHCHECK CMD node --version' }) }), envObj);
+  const data = await res.json();
+  assert.equal(res.status, 200);
+  assert.deepEqual(data.findings, []);
+  assert.equal(data.score, 100);
+  assert.equal(data.grade, 'A');
+});
+
 test('GET /audit owner repo renders badge preview workflow snippet and $9 checkout payload target', async () => {
   const res = await handleRequest(new Request('https://x/audit/modelcontextprotocol/servers'), env());
   const html = await res.text();

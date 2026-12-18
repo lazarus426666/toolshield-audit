@@ -63,7 +63,7 @@ test('/api/health returns v1.14.2 with actions_scans', async () => {
   await e.AUDIT_KV.put('stats:actions_scans', '2');
   const res = await handleRequest(req('/api/health'), e);
   const data = await res.json();
-  assert.equal(data.version, '1.14.11');
+  assert.equal(data.version, '1.14.12');
   assert.equal(data.actions_scans, 2);
 });
 
