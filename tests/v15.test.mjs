@@ -63,7 +63,7 @@ test('/api/health returns v1.14.2 with actions_scans', async () => {
   await e.AUDIT_KV.put('stats:actions_scans', '2');
   const res = await handleRequest(req('/api/health'), e);
   const data = await res.json();
-  assert.equal(data.version, '1.14.4');
+  assert.equal(data.version, '1.14.5');
   assert.equal(data.actions_scans, 2);
 });
 
@@ -82,6 +82,38 @@ test('/api/checkout accepts tier/plan aliases and payload variants', async () =>
   data = await res.json();
   assert.equal(data.request.scanType, 'mcp');
   assert.equal(data.request.tier, 'team_pro');
+});
+
+
+test('/api/checkout prices unknown or missing tier as single_9 not bundle_49', async () => {
+  const calls = [];
+  const oldFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    if (String(url) === 'https://api.stripe.com/v1/checkout/sessions') {
+      calls.push(String(init.body || ''));
+      return new Response(JSON.stringify({ id: 'cs_test_123', url: 'https://checkout.stripe.test/session' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    throw new Error(`unexpected fetch ${url}`);
+  };
+  try {
+    const e = { AUDIT_KV: new KV(), STRIPE_RESTRICTED_KEY: 'rk_test', STRIPE_PRICE_SINGLE_9: 'price_1Un7UARGqcS2hSAME9QWZVWd', STRIPE_PRICE_BUNDLE_49: 'price_1UmqA5RGqcS2hSAMKi6WYZlI' };
+    let res = await handleRequest(req('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ scan_type: 'mcp', plan: 'pro_starter', content: '{}' }) }), e);
+    assert.equal(res.status, 200);
+    let data = await res.json();
+    assert.equal(data.request.tier, 'pro_starter');
+    res = await handleRequest(req('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ scan_type: 'mcp', content: '{}' }) }), e);
+    assert.equal(res.status, 200);
+    data = await res.json();
+    assert.equal(data.request.tier, 'deep_audit');
+    assert.equal(calls.length, 2);
+    for (const body of calls) {
+      const form = new URLSearchParams(body);
+      assert.equal(form.get('line_items[0][price]'), 'price_1Un7UARGqcS2hSAME9QWZVWd');
+      assert.notEqual(form.get('line_items[0][price]'), 'price_1UmqA5RGqcS2hSAMKi6WYZlI');
+    }
+  } finally {
+    globalThis.fetch = oldFetch;
+  }
 });
 
 import { handleMcpRequest } from '../src/mcp_http.js';
