@@ -43,7 +43,7 @@ test('/api/scan-rules detects unsafe patterns', async () => {
 test('core pages and metadata include docker additions', async () => {
   const env = makeEnv();
   let res = await handleRequest(new Request('https://x/api/health'), env);
-  assert.equal((await res.json()).version, '1.14.9');
+  assert.equal((await res.json()).version, '1.14.10');
   res = await handleRequest(new Request('https://x/docker'), env);
   assert.match(await res.text(), /docker-compose|Deep AI Audit|mode: 'docker'|mode:\"docker\"|Scan Docker/i);
   res = await handleRequest(new Request('https://x/guides/dockerfile-security'), env);
@@ -265,7 +265,7 @@ test('GET /api/stats returns version and public stat keys', async () => {
   const res = await handleRequest(new Request('https://x/api/stats'), env);
   const data = await res.json();
   assert.equal(res.status, 200);
-  assert.equal(data.version, '1.14.9');
+  assert.equal(data.version, '1.14.10');
   assert.equal(data.web_scans, 7);
   assert.equal(data.directory_views, 5);
   assert.equal(data.checkout_starts, 3);
@@ -330,4 +330,26 @@ test('GET /demo renders before and after scan evidence', async () => {
   assert.equal(res.status, 200);
   assert.match(body, /TS-INJ-006/);
   assert.match(body, />76</);
+});
+
+
+const blockedWords = ['Hyd'+'rinia', 'd'+'man'+'1809', 'Hepha'+'estus', 'La'+'don', 'The'+'mis', 'Pro'+'metheus', 'CL'+'IO', 'Per'+'seus', 'Mi'+'nos', 'Her'+'acles', 'Open'+'Claw'];
+const SEO_CODENAMES = new RegExp(blockedWords.join('|'));
+
+test('SEO pages return HTML with expected titles and no internal codenames', async () => {
+  const env = makeEnv();
+  const pages = [
+    ['https://x/mcp-tool-poisoning', 'MCP Tool Poisoning: Examples and How to Detect It', '<title>MCP Tool Poisoning: Examples and How to Detect It</title>'],
+    ['https://x/mcp-security-checklist', 'MCP Server Security Checklist Before You Ship', '<title>MCP Server Security Checklist Before You Ship</title>'],
+    ['https://x/how-scoring-works', 'How MCP Server Scoring Works', '<title>How MCP Server Scoring Works</title>'],
+  ];
+  for (const [url, h1, title] of pages) {
+    const res = await handleRequest(new Request(url), env);
+    const html = await res.text();
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('content-type'), 'text/html; charset=utf-8');
+    assert.ok(html.includes(`<h1>${h1}</h1>`));
+    assert.ok(html.includes(title));
+    assert.doesNotMatch(html, SEO_CODENAMES);
+  }
 });
