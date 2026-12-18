@@ -42,6 +42,46 @@ test('/api/pro/activate maps single_9 session to 5 credits', async () => {
   assert.equal(data.credits_remaining, 5);
 });
 
+
+
+test('POST /api/checkout with missing tier prices single_9 and metadata tier activates to 5 credits', async () => {
+  const envObj = env();
+  let body = '';
+  globalThis.fetch = async (url, init = {}) => {
+    if (String(url) === 'https://api.stripe.com/v1/checkout/sessions') {
+      body = String(init.body);
+      return new Response(JSON.stringify({ id: 'cs_missing_tier', url: 'https://stripe.test/missing-tier' }), { headers: { 'content-type': 'application/json' } });
+    }
+    throw new Error(`unexpected fetch ${url}`);
+  };
+  const res = await handleRequest(new Request('https://x/api/checkout', { method: 'POST', body: JSON.stringify({ plan: 'pro_starter', payload: '{"tools":[]}' }) }), envObj);
+  assert.equal(res.status, 200);
+  assert.match(body, /line_items%5B0%5D%5Bprice%5D=price_single_9|line_items\[0\]\[price\]=price_single_9/);
+  assert.match(body, /metadata%5Btier%5D=single_9/);
+  assert.match(body, /metadata%5Bcredits%5D=5/);
+});
+
+test('/api/pro/activate maps missing metadata tier session to 5 credits and preserves paid tiers', async () => {
+  const envObj = env();
+  globalThis.fetch = async (url) => {
+    const s = String(url);
+    if (s.includes('/v1/checkout/sessions/cs_missing_meta_tier')) return new Response(JSON.stringify({ id: 'cs_missing_meta_tier', payment_status: 'paid', metadata: {} }), { headers: { 'content-type': 'application/json' } });
+    if (s.includes('/v1/checkout/sessions/cs_bundle_paid')) return new Response(JSON.stringify({ id: 'cs_bundle_paid', payment_status: 'paid', metadata: { tier: 'bundle_49', credits: '100' } }), { headers: { 'content-type': 'application/json' } });
+    if (s.includes('/v1/checkout/sessions/cs_deep_paid')) return new Response(JSON.stringify({ id: 'cs_deep_paid', payment_status: 'paid', metadata: { tier: 'deep_19', credits: '25' } }), { headers: { 'content-type': 'application/json' } });
+    throw new Error(`unexpected fetch ${url}`);
+  };
+  const missingRes = await handleRequest(new Request('https://x/api/pro/activate?session_id=cs_missing_meta_tier'), envObj);
+  const missingData = await missingRes.json();
+  assert.equal(missingRes.status, 200);
+  assert.equal(missingData.credits_total, 5);
+  const bundleRes = await handleRequest(new Request('https://x/api/pro/activate?session_id=cs_bundle_paid'), envObj);
+  const bundleData = await bundleRes.json();
+  assert.equal(bundleData.credits_total, 100);
+  const deepRes = await handleRequest(new Request('https://x/api/pro/activate?session_id=cs_deep_paid'), envObj);
+  const deepData = await deepRes.json();
+  assert.equal(deepData.credits_total, 25);
+});
+
 test('/directory JSON-LD includes Dataset and ItemList', async () => {
   const html = renderDirectoryPage('https://example.com');
   assert.match(html, /"@type":"Dataset"/);
