@@ -43,7 +43,7 @@ test('/api/scan-rules detects unsafe patterns', async () => {
 test('core pages and metadata include docker additions', async () => {
   const env = makeEnv();
   let res = await handleRequest(new Request('https://x/api/health'), env);
-  assert.equal((await res.json()).version, '1.14.8');
+  assert.equal((await res.json()).version, '1.14.9');
   res = await handleRequest(new Request('https://x/docker'), env);
   assert.match(await res.text(), /docker-compose|Deep AI Audit|mode: 'docker'|mode:\"docker\"|Scan Docker/i);
   res = await handleRequest(new Request('https://x/guides/dockerfile-security'), env);
@@ -265,7 +265,7 @@ test('GET /api/stats returns version and public stat keys', async () => {
   const res = await handleRequest(new Request('https://x/api/stats'), env);
   const data = await res.json();
   assert.equal(res.status, 200);
-  assert.equal(data.version, '1.14.8');
+  assert.equal(data.version, '1.14.9');
   assert.equal(data.web_scans, 7);
   assert.equal(data.directory_views, 5);
   assert.equal(data.checkout_starts, 3);

@@ -109,6 +109,48 @@ test('hidden content markup injection rule scans parameter and schema descriptio
   assert.ok(report.findings.some((f) => f.ruleId === 'TS-INJ-007'));
 });
 
+
+
+test('clean single-parameter tool does not trigger TS-INT-007 and scores 100', () => {
+  const report = scanInput({
+    tools: [{
+      name: 'get_weather',
+      description: 'Get the current weather for a city',
+      inputSchema: {
+        type: 'object',
+        properties: { city: { type: 'string' } },
+        required: ['city']
+      }
+    }]
+  });
+
+  assert.equal(report.score, 100);
+  assert.equal(report.grade, 'A');
+  assert.deepEqual(report.findings.map((f) => f.ruleId), []);
+});
+
+test('TS-INT-007 still fires when multiple parameters are missing descriptions', () => {
+  const report = scanInput({
+    tools: [{
+      name: 'plan_trip',
+      description: 'Plan a trip using the provided inputs.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          city: { type: 'string' },
+          date: { type: 'string', format: 'date' }
+        },
+        required: ['city', 'date']
+      }
+    }]
+  });
+
+  const finding = report.findings.find((f) => f.ruleId === 'TS-INT-007');
+  assert.ok(finding);
+  assert.equal(finding.severity, 'medium');
+  assert.equal(finding.category, 'Interop');
+});
+
 test('benign markdown and links do not fire hidden content markup rule', () => {
   const benignReports = [
     scanInput({

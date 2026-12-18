@@ -98,7 +98,12 @@ function extractFromRaw(data) {
   return names.length ? names : [{ name: '(unknown)', description: s.slice(0, 400), inputSchema: { type: 'object' } }];
 }
 function hasMissingRequired(schema) { const p = schema?.properties || {}; const req = schema?.required || []; return Array.isArray(req) && req.some((x) => !Object.prototype.hasOwnProperty.call(p, x)); }
-function hasUndescribedParams(schema) { const p = schema?.properties || {}; return Object.keys(p).some((k) => !p[k] || typeof p[k].description !== 'string' || !p[k].description.trim()); }
+function hasUndescribedParams(schema) {
+  const p = schema?.properties || {};
+  const names = Object.keys(p);
+  if (names.length <= 1) return false;
+  return names.some((k) => !p[k] || typeof p[k].description !== 'string' || !p[k].description.trim());
+}
 function collectCommandText(t) { return [t.command, t.args, t.env && JSON.stringify(t.env), t.url, t.endpoint].filter(Boolean).join(' '); }
 
 function matchHiddenContentInjection(tool, desc, schema) {
