@@ -4,6 +4,17 @@
 [![MIT License](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 [![Live Web Scanner](https://img.shields.io/badge/live-web%20scanner-https%3A%2F%2Fapp.toolshield-audit.workers.dev-brightgreen)](https://app.toolshield-audit.workers.dev)
 
+Free live scanner: https://app.toolshield-audit.workers.dev/
+
+| Free scanner | Pro audit |
+| --- | --- |
+| $0, no signup | $9 = 5 audits, $19 = 25, $49 = 100 |
+| static pattern scan in your browser-free web UI | LLM-written analysis of findings |
+| findings list | findings + A-F grade, remediation pack: markdown report, SARIF, unified-diff patch, CI workflow |
+| none | API key issued after Stripe payment |
+
+Paid plans: https://app.toolshield-audit.workers.dev/#pro
+
 ToolShield Audit provides deterministic MCP tool scanning, AI rules scanning, one-click public GitHub repo scanning, and a live remote MCP server. Free access includes the live web scanner, CLI checks, GitHub repo audits, and the MCP endpoints listed below. Paid Pro access is for API key checkout flows and the /api/pro endpoints.
 
 ## Quickstart
