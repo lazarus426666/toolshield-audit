@@ -176,7 +176,7 @@ test('POST /api/pro/deep-audit dockerfile alias returns findings and non-zero sc
   const envObj = env();
   await envObj.AUDIT_KV.put('pro_key:ts_live_deep1234567890abcdef1234567890', JSON.stringify({ key: 'ts_live_deep1234567890abcdef1234567890', tier: 'deep_19', credits_total: 25, credits_remaining: 5, scans_completed: 0, created_at: '2026-01-01T00:00:00.000Z' }));
   globalThis.fetch = async (url) => { throw new Error(`unexpected fetch ${url}`); };
-  const res = await handleRequest(new Request('https://x/api/pro/deep-audit', { method: 'POST', body: JSON.stringify({ api_key: 'ts_live_deep1234567890abcdef1234567890', mode: 'dockerfile', filename: 'Dockerfile', content: 'ENV API_KEY=sk_live_1234567890abcdef\nUSER root\nEXPOSE 22\nFROM node:20' }) }), envObj);
+  const res = await handleRequest(new Request('https://x/api/pro/deep-audit', { method: 'POST', body: JSON.stringify({ api_key: 'ts_live_deep1234567890abcdef1234567890', mode: 'dockerfile', filename: 'Dockerfile', content: 'ENV API_KEY=secret_value_1234567890abcdef\nUSER root\nEXPOSE 22\nFROM node:20' }) }), envObj);
   const data = await res.json();
   assert.equal(res.status, 200);
   assert.ok(data.findings.length > 0);

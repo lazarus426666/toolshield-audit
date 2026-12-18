@@ -75,28 +75,16 @@ function toJsonNumber(value, fallback = 0) { const n = Number(value); return Num
 function parseJsonValue(value, fallback = null) { if (!value) return fallback; try { return JSON.parse(value); } catch { return fallback; } }
 function randomHex(byteLength = 16) { const bytes = new Uint8Array(byteLength); crypto.getRandomValues(bytes); return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join(''); }
 function makeProApiKey() { return `ts_live_${randomHex(16)}`; }
-function normalizeProMode(input, body = {}) { const mode = String(input || '').trim().toLowerCase(); if (['dockerfile'].includes(mode)) return 'docker'; if (['repo'].includes(mode)) return body && typeof body.manifest === 'object' && body.manifest ? 'mcp' : 'mcp'; if (['mcp','rules','actions','docker'].includes(mode)) return mode; if (body && typeof body.manifest === 'object' && body.manifest) return 'mcp'; if (String(body?.filename || '').toLowerCase().includes('docker')) return 'docker'; if (String(body?.filename || '').toLowerCase().includes('workflow')) return 'actions'; return typeof body?.content === 'string' ? 'rules' : 'mcp'; }
-function normalizeScanResult(mode, scan, payload = '', filename = '') {
-  if (scan && !Array.isArray(scan) && typeof scan === 'object' && Array.isArray(scan.findings) && typeof scan.score === 'number' && typeof scan.grade === 'string') return scan;
+function normalizeProMode(input, body = {}) { const mode = String(input || '').trim().toLowerCase(); if (mode === 'dockerfile') return 'docker'; if (mode === 'repo') return body && typeof body.manifest === 'object' && body.manifest ? 'mcp' : 'mcp'; if (['mcp','rules','actions','docker'].includes(mode)) return mode; if (body && typeof body.manifest === 'object' && body.manifest) return 'mcp'; if (String(body?.filename || '').toLowerCase().includes('docker')) return 'docker'; if (String(body?.filename || '').toLowerCase().includes('workflow')) return 'actions'; return typeof body?.content === 'string' ? 'rules' : 'mcp'; }
+function normalizeScanResult(mode, scan) {
+  if (scan && !Array.isArray(scan) && typeof scan === 'object' && Array.isArray(scan.findings)) return scan;
   if (mode === 'docker') {
     const findings = Array.isArray(scan) ? scan : [];
-    const rulesReport = scanRulesContent('', '.cursorrules');
-    const actionsReport = scanWorkflowContent('name: noop\non:
-  workflow_dispatch:
-jobs:
-  noop:
-    runs-on: ubuntu-latest\n    permissions:
-      contents: read\n    timeout-minutes: 1\n    steps:
-      - run: echo noop', '.github/workflows/noop.yml');
-    void rulesReport; void actionsReport;
-    const dockerScore = (100 - findings.reduce((sum, f) => sum + ({ critical: 25, high: 12, medium: 5, low: 2 }[String(f?.severity || 'low')] || 0), 0));
-    const score = Math.max(0, dockerScore);
+    const score = Math.max(0, 100 - findings.reduce((sum, f) => sum + ({ critical: 25, high: 12, medium: 5, low: 2 }[String(f?.severity || 'low')] || 0), 0));
     const grade = score >= 90 ? 'A' : score >= 80 ? 'B' : score >= 70 ? 'C' : score >= 60 ? 'D' : score >= 50 ? 'E' : 'F';
     return { findings, score, grade, summary: findings.length ? `${findings.length} finding(s) detected.` : 'No findings detected.' };
   }
-  if (mode === 'rules') return scanRulesContent(String(payload || ''), filename || '.cursorrules');
-  if (mode === 'actions') return scanWorkflowContent(String(payload || ''), filename || '.github/workflows/workflow.yml');
-  return scanInput(typeof payload === 'string' ? payload : JSON.stringify(payload || {}));
+  return scan && typeof scan === 'object' ? scan : { findings: [], score: 0, grade: null, summary: '' };
 }
 function deterministicRemediationFallback(mode, scan, failOn = 'high') { const findings = Array.isArray(scan?.findings) ? scan.findings : []; const top = findings.slice(0, 3).map((f) => `- [${String(f.severity || 'low').toUpperCase()}] ${f.message || f.title || f.ruleId || 'Review finding'}`).join('\n'); return [`Deterministic remediation summary for ${mode} scan.`, top || '- No blocking findings detected.', `CI gate threshold: ${failOn}. Address higher-severity findings first before rerunning the audit.`].join('\n'); }
 
