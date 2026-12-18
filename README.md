@@ -45,6 +45,9 @@ https://app.toolshield-audit.workers.dev
 
 Try the [hosted AI rules scanner](https://app.toolshield-audit.workers.dev/rules) or see [Pro API pricing](#pro-cicd-api-keys).
 
+[Compare all four tools](https://lazarus426666.github.io/)
+
+
 ## v1.13.0 endpoints
 - `/actions`
 - `/guides/github-actions-security` and `/guides/github-actions-supply-chain`

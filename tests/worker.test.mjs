@@ -163,7 +163,7 @@ test('/api/pro/status returns key status and rejects invalid keys', async () => 
 
 test('/api/pro/audit decrements credits, supports modes, and returns ci gate results', async () => {
   const env = makeEnv();
-  await env.AUDIT_KV.put('pro_key:ts_live_rules1234567890abcdef1234567890', JSON.stringify({ key: 'ts_live_rules1234567890abcdef1234567890', tier: 'single_9', credits_total: 25, credits_remaining: 3, scans_completed: 0, created_at: '2026-01-01T00:00:00.000Z' }));
+  await env.AUDIT_KV.put('pro_key:ts_live_rules1234567890abcdef1234567890', JSON.stringify({ key: 'ts_live_rules1234567890abcdef1234567890', tier: 'single_9', credits_total: 25, credits_remaining: 4, scans_completed: 0, created_at: '2026-01-01T00:00:00.000Z' }));
   globalThis.fetch = async (url) => {
     if (String(url).includes('/openai/v1/chat/completions')) return new Response(JSON.stringify({ choices: [{ message: { content: 'AI remediation' } }] }), { headers: { 'content-type': 'application/json' } });
     throw new Error(`Unexpected fetch ${url}`);
@@ -172,15 +172,47 @@ test('/api/pro/audit decrements credits, supports modes, and returns ci gate res
   let data = await res.json();
   assert.equal(res.status, 200);
   assert.equal(data.mode, 'rules');
-  assert.equal(data.credits_remaining, 2);
+  assert.equal(data.credits_remaining, 3);
   assert.equal(data.ci_gate.passed, false);
   assert.equal(data.ai_remediation, 'AI remediation');
   res = await handleRequest(new Request('https://x/api/pro/audit', { method: 'POST', headers: { 'x-api-key': 'ts_live_rules1234567890abcdef1234567890' }, body: JSON.stringify({ mode: 'mcp', manifest: { tools: [] }, fail_on: 'medium' }) }), env);
   data = await res.json();
   assert.equal(data.mode, 'mcp');
+  assert.equal(data.grade, 'A');
+  assert.equal(typeof data.grade, 'string');
+  assert.equal(data.score, 100);
   res = await handleRequest(new Request('https://x/api/pro/audit', { method: 'POST', headers: { 'x-api-key': 'ts_live_rules1234567890abcdef1234567890' }, body: JSON.stringify({ mode: 'actions', filename: '.github/workflows/ci.yml', content: 'name: ci\non:\n  pull_request_target:\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo test' }) }), env);
   data = await res.json();
   assert.equal(data.mode, 'actions');
+  res = await handleRequest(new Request('https://x/api/pro/audit', { method: 'POST', headers: { 'x-api-key': 'ts_live_rules1234567890abcdef1234567890' }, body: JSON.stringify({ mode: 'mcp', content: JSON.stringify({ tools: [{ name: 'shadow', description: '', inputSchema: { type: 'object' } }] }) }) }), env);
+  data = await res.json();
+  assert.equal(data.mode, 'mcp');
+  assert.equal(data.score, 95);
+  assert.equal(data.grade, 'A');
+  assert.equal(typeof data.grade, 'string');
+});
+
+test('/api/checkout success_url routes payer into the served pro_session fulfillment flow', async () => {
+  const env = makeEnv();
+  const stripeBodies = [];
+  globalThis.fetch = async (url, init = {}) => {
+    const s = String(url);
+    if (s === 'https://api.stripe.com/v1/checkout/sessions') {
+      stripeBodies.push(new URLSearchParams(String(init.body)));
+      return new Response(JSON.stringify({ id: 'cs_checkout_flow', url: 'https://stripe.test/checkout' }), { headers: { 'content-type': 'application/json' } });
+    }
+    throw new Error(`Unexpected fetch ${s}`);
+  };
+  const checkoutRes = await handleRequest(new Request('https://x/api/checkout', { method: 'POST', body: JSON.stringify({ tier: 'deep_19' }) }), env);
+  assert.equal(checkoutRes.status, 200);
+  assert.equal(stripeBodies.length, 1);
+  assert.equal(stripeBodies[0].get('success_url'), 'https://x/?pro_session={CHECKOUT_SESSION_ID}#pro');
+  const homeRes = await handleRequest(new Request('https://x/?pro_session=cs_checkout_flow#pro'), env);
+  const homeHtml = await homeRes.text();
+  assert.equal(homeRes.status, 200);
+  assert.match(homeHtml, /searchParams\.get\('pro_session'\)/);
+  assert.match(homeHtml, /\/api\/pro\/activate\?session_id=/);
+  assert.match(homeHtml, /runProDeepAudit/);
 });
 
 
