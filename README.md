@@ -1,6 +1,6 @@
 # ToolShield Audit
 
-[![Release v1.13.0](https://img.shields.io/badge/release-v1.13.0-blue)](https://github.com/lazarus426666/toolshield-audit/releases/tag/v1.13.0)
+[![Release v1.14.13](https://img.shields.io/badge/release-v1.14.13-blue)](https://github.com/lazarus426666/toolshield-audit/releases/tag/v1.14.13)
 [![MIT License](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 [![Live Web Scanner](https://img.shields.io/badge/live-web%20scanner-https%3A%2F%2Fapp.toolshield-audit.workers.dev-brightgreen)](https://app.toolshield-audit.workers.dev)
 

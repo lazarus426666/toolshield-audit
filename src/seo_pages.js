@@ -1,4 +1,5 @@
 import { layout } from './ui.js';
+import { renderMcpToolPoisoningExplainedPage } from './seo_article_poisoning.js';
 
 const APP_URL = 'https://app.toolshield-audit.workers.dev';
 
@@ -64,6 +65,7 @@ export function renderHowScoringWorksPage() {
 
 export const ROUTES = {
   '/mcp-tool-poisoning': renderMcpToolPoisoningPage,
+  '/mcp-tool-poisoning-explained': renderMcpToolPoisoningExplainedPage,
   '/mcp-security-checklist': renderMcpSecurityChecklistPage,
   '/how-scoring-works': renderHowScoringWorksPage,
 };
