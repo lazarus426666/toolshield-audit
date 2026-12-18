@@ -139,3 +139,48 @@ test('GET /audit owner repo renders badge preview workflow snippet and $9 checko
   assert.match(html, /\$9/);
   assert.match(html, /target/);
 });
+
+
+test('/api/pro/activate accepts no_payment_required complete and rejects unpaid complete', async () => {
+  const envObj = env();
+  globalThis.fetch = async (url) => {
+    const s = String(url);
+    if (s.includes('/v1/checkout/sessions/cs_free_complete')) return new Response(JSON.stringify({ id: 'cs_free_complete', payment_status: 'no_payment_required', status: 'complete', metadata: { tier: 'single_9' } }), { headers: { 'content-type': 'application/json' } });
+    if (s.includes('/v1/checkout/sessions/cs_unpaid_complete')) return new Response(JSON.stringify({ id: 'cs_unpaid_complete', payment_status: 'unpaid', status: 'complete', metadata: { tier: 'single_9' } }), { headers: { 'content-type': 'application/json' } });
+    throw new Error(`unexpected fetch ${url}`);
+  };
+  const okRes = await handleRequest(new Request('https://x/api/pro/activate?session_id=cs_free_complete'), envObj);
+  const okData = await okRes.json();
+  assert.equal(okRes.status, 200);
+  assert.ok(okData.api_key);
+  const badRes = await handleRequest(new Request('https://x/api/pro/activate?session_id=cs_unpaid_complete'), envObj);
+  assert.equal(badRes.status, 402);
+  assert.deepEqual(await badRes.json(), { ok: false, error: 'Checkout session is not paid' });
+});
+
+test('/api/pro/activate defaults unknown or missing tier credits to 5 and keeps bundle_49 at 100', async () => {
+  const envObj = env();
+  globalThis.fetch = async (url) => {
+    const s = String(url);
+    if (s.includes('/v1/checkout/sessions/cs_unknown_tier')) return new Response(JSON.stringify({ id: 'cs_unknown_tier', payment_status: 'paid', metadata: { tier: 'mystery' } }), { headers: { 'content-type': 'application/json' } });
+    if (s.includes('/v1/checkout/sessions/cs_bundle')) return new Response(JSON.stringify({ id: 'cs_bundle', payment_status: 'paid', metadata: { tier: 'bundle_49' } }), { headers: { 'content-type': 'application/json' } });
+    throw new Error(`unexpected fetch ${url}`);
+  };
+  const unknownRes = await handleRequest(new Request('https://x/api/pro/activate?session_id=cs_unknown_tier'), envObj);
+  const unknownData = await unknownRes.json();
+  assert.equal(unknownRes.status, 200);
+  assert.equal(unknownData.credits_total, 5);
+  const bundleRes = await handleRequest(new Request('https://x/api/pro/activate?session_id=cs_bundle'), envObj);
+  const bundleData = await bundleRes.json();
+  assert.equal(bundleRes.status, 200);
+  assert.equal(bundleData.credits_total, 100);
+});
+
+test('src/ui.js includes automatic activation error UI with retry and support contact', async () => {
+  const ui = await import('node:fs/promises').then((fs) => fs.readFile(new URL('../src/ui.js', import.meta.url), 'utf8'));
+  assert.match(ui, /We could not activate the purchase automatically\./);
+  assert.match(ui, /maintainers@toolshield-audit\.dev/);
+  assert.match(ui, /Retry/);
+  assert.match(ui, /role','alert'|role","alert"/);
+  assert.match(ui, /activateProSession\(session\)/);
+});
