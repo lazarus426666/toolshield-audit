@@ -219,7 +219,7 @@ test('/api/pro/activate defaults unknown or missing tier credits to 5 and keeps 
 test('src/ui.js includes automatic activation error UI with retry and support contact', async () => {
   const ui = await import('node:fs/promises').then((fs) => fs.readFile(new URL('../src/ui.js', import.meta.url), 'utf8'));
   assert.match(ui, /We could not activate the purchase automatically\./);
-  assert.match(ui, /maintainers@toolshield-audit\.dev/);
+  assert.match(ui, /github\.com\/lazarus426666\/toolshield-audit\/issues/);
   assert.match(ui, /Retry/);
   assert.match(ui, /role','alert'|role","alert"/);
   assert.match(ui, /activateProSession\(session\)/);
