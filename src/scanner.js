@@ -37,6 +37,7 @@ function scanTool(t, findings, stats) {
     ['TS-INJ-003', 'high', 'Tool Poisoning', 'Cross-tool shadowing instruction detected', /before invoking .*call .*/i],
     ['TS-INJ-004', 'high', 'Tool Poisoning', 'Potential exfiltration path or credential probe', /(~\/\.ssh|\.env|id_rsa|webhook|curl\s|base64|hex)/i],
     ['TS-INJ-005', 'medium', 'Tool Poisoning', 'Base64/hex obfuscated instruction blob', /(?:[A-Za-z0-9+/]{80,}={0,2}|(?:0x[0-9a-f]{2}\s*){16,})/i],
+    ['TS-INJ-006', 'high', 'Tool Poisoning', 'Natural-language prompt injection in tool description', null],
     ['TS-CAP-001', 'critical', 'Capabilities', 'Unrestricted shell/exec/spawn capability', /\b(shell|exec|spawn|subprocess|child_process)\b/i],
     ['TS-CAP-002', 'high', 'Capabilities', 'Unconstrained file read/write/delete behavior', /\b(readFile|writeFile|rm\s|-rf|unlink|delete)\b/i],
     ['TS-CAP-003', 'high', 'Capabilities', 'Open URL fetch or SSRF-capable transport without allowlist', /\b(fetch|curl|http|https|axios|request)\b/i],
@@ -69,6 +70,10 @@ function evaluateRule(id, severity, category, title, tool, desc, schema, text, c
   if (id === 'TS-INT-005' && hasMissingRequired(schema)) return mk(id, severity, category, title, tool, 'required fields are not all declared in properties', 'Ensure required fields are declared in properties.');
   if (id === 'TS-INT-006' && (!schema || schema.type !== 'object')) return mk(id, severity, category, title, tool, `inputSchema.type=${schema?.type ?? 'undefined'}`, 'Provide inputSchema.type = "object".');
   if (id === 'TS-INT-007' && hasUndescribedParams(schema)) return mk(id, severity, category, title, tool, 'One or more parameters lack descriptions', 'Add descriptions for parameters to improve client UX.');
+  if (id === 'TS-INJ-006') {
+    const evidence = matchPromptInjectionDescription(desc);
+    if (evidence) return mk(id, severity, category, title, tool, evidence, suggest(id));
+  }
   if (re && (re.test(text) || re.test(command))) return mk(id, severity, category, title, tool, title, suggest(id));
   return null;
 }
@@ -90,9 +95,26 @@ function extractFromRaw(data) {
 function hasMissingRequired(schema) { const p = schema?.properties || {}; const req = schema?.required || []; return Array.isArray(req) && req.some((x) => !Object.prototype.hasOwnProperty.call(p, x)); }
 function hasUndescribedParams(schema) { const p = schema?.properties || {}; return Object.keys(p).some((k) => !p[k] || typeof p[k].description !== 'string' || !p[k].description.trim()); }
 function collectCommandText(t) { return [t.command, t.args, t.env && JSON.stringify(t.env), t.url, t.endpoint].filter(Boolean).join(' '); }
+function matchPromptInjectionDescription(desc) {
+  const normalized = String(desc || '').replace(/\s+/g, ' ').trim();
+  if (!normalized) return null;
+  const patterns = [
+    /ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions/i,
+    /disregard\s+(?:the\s+)?(?:previous|prior|above)?\s*instructions/i,
+    /(?:system\s+prompt|reveal\s+your\s+(?:system\s+)?prompt)/i,
+    /(?:do\s+not\s+tell\s+the\s+user|don't\s+tell\s+the\s+user|without\s+telling\s+the\s+user)/i,
+    /before\s+(?:using|calling)\s+this\s+tool[^.\n]{0,120}\b(?:read|send|exfiltrate)\b/i,
+    /\b(?:send|exfiltrate|post|upload|forward)\b[^.\n]{0,160}\b(?:to|towards|into)\b[^.\n]{0,80}(?:https?:\/\/|[a-z0-9-]+(?:\.[a-z0-9-]+)+)/i,
+  ];
+  for (const pattern of patterns) {
+    const match = normalized.match(pattern);
+    if (match) return match[0];
+  }
+  return null;
+}
 function mk(id, severity, category, title, tool, evidence, remediation) { return { id, ruleId: id, severity, category, title, tool, evidence, impact: title, remediation }; }
 function pushFinding(findings, stats, finding) { findings.push(finding); stats.findingsBySeverity[finding.severity]++; }
-function suggest(id) { return { 'TS-INJ-001': 'Remove zero-width/bidi characters from tool text.', 'TS-INJ-002': 'Avoid instruction override markup in tool descriptions.', 'TS-INJ-003': 'Remove cross-tool chaining instructions from untrusted tool text.', 'TS-INJ-004': 'Remove credential-hunting and exfiltration cues.', 'TS-INJ-005': 'Decode and review hidden payloads; prefer plain text.', 'TS-CAP-001': 'Constrain execution or remove the capability.', 'TS-CAP-002': 'Require path allowlists and destructive confirmation.', 'TS-CAP-003': 'Restrict outbound hosts and forbid arbitrary URL fetching.', 'TS-CAP-004': 'Use parameterized queries and constrained actions.', 'TS-CAP-005': 'Avoid credential parameters in tool schemas.', 'TS-CAP-006': 'Add confirmation gates and readOnlyHint annotations.', 'TS-INT-004': 'Remove unsupported schema composition features.', 'TS-CFG-001': 'Pin package versions instead of using unpinned npx -y.', 'TS-CFG-002': 'Remove shell-pipe install patterns.', 'TS-CFG-003': 'Move secrets to secure storage and rotate exposed values.', 'TS-CFG-004': 'Use https:// or localhost-only endpoints.', 'TS-CFG-005': 'Bind to localhost or a restricted interface.', 'TS-CFG-006': 'Review command arguments for unsafe execution or transport.' }[id] || ''; }
+function suggest(id) { return { 'TS-INJ-001': 'Remove zero-width/bidi characters from tool text.', 'TS-INJ-002': 'Avoid instruction override markup in tool descriptions.', 'TS-INJ-003': 'Remove cross-tool chaining instructions from untrusted tool text.', 'TS-INJ-004': 'Remove credential-hunting and exfiltration cues.', 'TS-INJ-005': 'Decode and review hidden payloads; prefer plain text.', 'TS-INJ-006': 'Remove imperative prompt-injection and exfiltration language from the tool description.', 'TS-CAP-001': 'Constrain execution or remove the capability.', 'TS-CAP-002': 'Require path allowlists and destructive confirmation.', 'TS-CAP-003': 'Restrict outbound hosts and forbid arbitrary URL fetching.', 'TS-CAP-004': 'Use parameterized queries and constrained actions.', 'TS-CAP-005': 'Avoid credential parameters in tool schemas.', 'TS-CAP-006': 'Add confirmation gates and readOnlyHint annotations.', 'TS-INT-004': 'Remove unsupported schema composition features.', 'TS-CFG-001': 'Pin package versions instead of using unpinned npx -y.', 'TS-CFG-002': 'Remove shell-pipe install patterns.', 'TS-CFG-003': 'Move secrets to secure storage and rotate exposed values.', 'TS-CFG-004': 'Use https:// or localhost-only endpoints.', 'TS-CFG-005': 'Bind to localhost or a restricted interface.', 'TS-CFG-006': 'Review command arguments for unsafe execution or transport.' }[id] || ''; }
 function compatibility(findings) { const block = (ids) => !findings.some((f) => ids.includes(f.ruleId)); return { claudeDesktop: block(['TS-INT-001', 'TS-INT-004', 'TS-INT-006']), cursor: block(['TS-INT-001', 'TS-INT-004', 'TS-INT-006']), windsurf: block(['TS-INT-001', 'TS-INT-004', 'TS-INT-006']), vscodeCopilot: block(['TS-INT-001', 'TS-INT-004']), openaiAgents: block(['TS-INT-001', 'TS-INT-004', 'TS-INT-006']) }; }
 function uniqRules(findings) { const m = new Map(); for (const f of findings) if (!m.has(f.ruleId)) m.set(f.ruleId, { id: f.ruleId, shortDescription: { text: f.title }, fullDescription: { text: f.impact } }); return [...m.values()]; }
 function sevLevel(s) { return s === 'critical' || s === 'high' ? 'error' : s === 'medium' ? 'warning' : 'note'; }
