@@ -40,10 +40,18 @@ test('/api/scan-rules detects unsafe patterns', async () => {
   assert.ok(data.findings.length >= 1);
 });
 
+
+test('indexnow key file route serves text/plain key', async () => {
+  const env = makeEnv();
+  const res = await handleRequest(new Request('https://x/b3d8dee591d25fe49fc0a64c3b1225d9.txt'), env);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('content-type'), 'text/plain; charset=utf-8');
+  assert.equal(await res.text(), 'b3d8dee591d25fe49fc0a64c3b1225d9');
+});
 test('core pages and metadata include docker additions', async () => {
   const env = makeEnv();
   let res = await handleRequest(new Request('https://x/api/health'), env);
-  assert.equal((await res.json()).version, '1.14.15');
+  assert.equal((await res.json()).version, '1.14.16');
   res = await handleRequest(new Request('https://x/docker'), env);
   assert.match(await res.text(), /docker-compose|Deep AI Audit|mode: 'docker'|mode:\"docker\"|Scan Docker/i);
   res = await handleRequest(new Request('https://x/guides/dockerfile-security'), env);
@@ -265,7 +273,7 @@ test('GET /api/stats returns version and public stat keys', async () => {
   const res = await handleRequest(new Request('https://x/api/stats'), env);
   const data = await res.json();
   assert.equal(res.status, 200);
-  assert.equal(data.version, '1.14.15');
+  assert.equal(data.version, '1.14.16');
   assert.equal(data.web_scans, 7);
   assert.equal(data.directory_views, 5);
   assert.equal(data.checkout_starts, 3);
