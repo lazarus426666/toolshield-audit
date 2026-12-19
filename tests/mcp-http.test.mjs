@@ -19,7 +19,7 @@ test('POST /mcp initialize echoes supported protocol version', async () => {
   assert.equal(res.headers.get('MCP-Protocol-Version'), '2025-06-18');
   const data = await res.json();
   assert.equal(data.result.protocolVersion, '2025-06-18');
-  assert.equal(data.result.serverInfo.version, '1.14.24');
+  assert.equal(data.result.serverInfo.version, '1.14.25');
 });
 
 test('POST /mcp notifications/initialized returns 202 empty body', async () => {
@@ -64,7 +64,7 @@ test('GET /api/health returns version 1.14.2 and stats', async () => {
   const env = { AUDIT_KV: { async get(){ return null; }, async put(){} } };
   const res = await handleRequest(req('/api/health'), env);
   const data = await res.json();
-  assert.equal(data.version, '1.14.24');
+  assert.equal(data.version, '1.14.25');
   assert.equal(data.actions_scans, 0);
   assert.equal(data.mcp_tool_get_pro_checkout_link, 0);
   assert.equal(data.mcp_tool_pro_deep_audit, 0);
@@ -130,4 +130,34 @@ test('pro_deep_audit with invalid key returns clean error', async () => {
   assert.equal(res.status, 401);
   const data = await res.json();
   assert.match(data.error.message, /Invalid API key/i);
+});
+
+
+test('agent discovery routes return machine-readable manifests', async () => {
+  let res = await handleRequest(req('/.well-known/mcp.json'));
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('content-type'), 'application/json; charset=utf-8');
+  let data = await res.json();
+  assert.equal(data.endpoint, 'https://app.toolshield-audit.workers.dev/mcp');
+  assert.equal(data.transport, 'streamable-http');
+  assert.equal(data.tools.length, 7);
+
+  res = await handleRequest(req('/.well-known/mcp/server-card.json'));
+  data = await res.json();
+  assert.equal(data.url, 'https://app.toolshield-audit.workers.dev/mcp');
+  assert.equal(data.transport.type, 'streamable-http');
+  assert.equal(data.tools[5].name, 'get_pro_checkout_link');
+
+  res = await handleRequest(req('/.well-known/ai-plugin.json'));
+  data = await res.json();
+  assert.equal(data.schema_version, 'v1');
+  assert.equal(data.api.url, 'https://app.toolshield-audit.workers.dev/openapi.json');
+
+  res = await handleRequest(req('/llms-full.txt'));
+  assert.equal(res.headers.get('content-type'), 'text/plain; charset=utf-8');
+  const body = await res.text();
+  assert.match(body, /audit_mcp_tools/);
+  assert.match(body, /get_pro_checkout_link/);
+  assert.match(body, /single_9: \$9 for 5 deep audits/);
+  assert.match(body, /No subscription/);
 });

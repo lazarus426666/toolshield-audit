@@ -3,7 +3,7 @@ import { scanRulesContent } from './rules_engine.js';
 import { scanWorkflowContent } from './actions_engine.js';
 import { auditText } from './docker-audit.js';
 
-export const MCP_VERSION = '1.14.24';
+export const MCP_VERSION = '1.14.25';
 const SUPPORTED_PROTOCOLS = new Set(['2025-03-26', '2025-06-18', '2024-11-05']);
 const DEFAULT_PROTOCOL = '2025-03-26';
 const APP_URL = 'https://app.toolshield-audit.workers.dev';
@@ -17,7 +17,7 @@ const MODE_CONFIG = {
   all: {
     name: 'ToolShield Audit',
     slug: 'mcp',
-    version: '1.14.24',
+    version: '1.14.25',
     endpoint: `${APP_URL}/mcp`,
     serverInfoName: 'toolshield-audit',
     tools: [
@@ -68,7 +68,7 @@ const MODE_CONFIG = {
   rules: {
     name: 'agent-rules-lint',
     slug: 'rules',
-    version: '1.14.24',
+    version: '1.14.25',
     endpoint: `${APP_URL}/mcp/rules`,
     serverInfoName: 'agent-rules-lint',
     tools: [
@@ -89,7 +89,7 @@ const MODE_CONFIG = {
   actions: {
     name: 'actions-audit',
     slug: 'actions',
-    version: '1.14.24',
+    version: '1.14.25',
     endpoint: `${APP_URL}/mcp/actions`,
     serverInfoName: 'actions-audit',
     tools: [
@@ -110,7 +110,7 @@ const MODE_CONFIG = {
   docker: {
     name: 'docker-audit',
     slug: 'docker',
-    version: '1.14.24',
+    version: '1.14.25',
     endpoint: `${APP_URL}/mcp/docker`,
     serverInfoName: 'docker-audit',
     tools: [
@@ -175,7 +175,7 @@ async function safeFetch(url, timeoutMs = 5000, headers = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, { signal: controller.signal, headers: { 'user-agent': 'toolshield-audit/1.14.24', ...headers } });
+    return await fetch(url, { signal: controller.signal, headers: { 'user-agent': 'toolshield-audit/1.14.25', ...headers } });
   } finally {
     clearTimeout(timer);
   }
