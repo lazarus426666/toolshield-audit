@@ -3,7 +3,7 @@ import { scanRulesContent } from './rules_engine.js';
 import { scanWorkflowContent } from './actions_engine.js';
 import { auditText } from './docker-audit.js';
 
-export const MCP_VERSION = '1.14.20';
+export const MCP_VERSION = '1.14.21';
 const SUPPORTED_PROTOCOLS = new Set(['2025-03-26', '2025-06-18', '2024-11-05']);
 const DEFAULT_PROTOCOL = '2025-03-26';
 const APP_URL = 'https://app.toolshield-audit.workers.dev';
@@ -17,49 +17,49 @@ const MODE_CONFIG = {
   all: {
     name: 'ToolShield Audit',
     slug: 'mcp',
-    version: '1.14.20',
+    version: '1.14.21',
     endpoint: `${APP_URL}/mcp`,
     serverInfoName: 'toolshield-audit',
     tools: [
       {
         name: 'audit_mcp_tools',
-        description: 'Scan an MCP tools array or JSON string with deterministic MCP security rules.',
+        description: 'Free offline deterministic scan for pasted MCP tools/list JSON. Call when a user shares tool definitions. Returns score, grade, and findings.',
         inputSchema: { type: 'object', properties: { tools_json: { type: 'string' }, tools: { type: 'array' } } },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
       },
       {
         name: 'audit_agent_rules',
-        description: 'Scan AI agent rules files with deterministic agent-rules checks.',
+        description: 'Free offline deterministic scan for pasted CLAUDE.md, AGENTS.md, or .cursorrules content. Call when a user shares agent rules. Returns score, grade, and findings.',
         inputSchema: { type: 'object', properties: { content: { type: 'string' }, filename: { type: 'string' } }, required: ['content'] },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
       },
       {
         name: 'audit_github_actions',
-        description: 'Scan GitHub Actions workflow YAML for supply-chain and pinning risks.',
+        description: 'Free offline deterministic scan for pasted GitHub Actions YAML. Call when a user shares a workflow file. Returns score, grade, and findings.',
         inputSchema: { type: 'object', properties: { yaml: { type: 'string' }, filename: { type: 'string' } }, required: ['yaml'] },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
       },
       {
         name: 'audit_github_repo',
-        description: 'Fetch and scan allowlisted public files from a GitHub repo.',
+        description: 'Fetch allowlisted public repo files, then scan them. Call when given owner/repo. Returns score, grade, and findings; not fully offline.',
         inputSchema: { type: 'object', properties: { repo: { type: 'string' } }, required: ['repo'] },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }
       },
       {
         name: 'audit_dockerfile',
-        description: 'Scan Dockerfile or compose content for deterministic container security issues.',
+        description: 'Free offline deterministic scan for pasted Dockerfile or compose content. Call when a user shares container build config. Returns score, grade, and findings.',
         inputSchema: { type: 'object', properties: { content: { type: 'string' }, filename: { type: 'string' } }, required: ['content'] },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
       },
       {
         name: 'get_pro_checkout_link',
-        description: 'Create a live Stripe Checkout link for Pro Deep Audits.',
+        description: 'Paid step: call only if the user asks for a deep audit or Pro key. single_9=$9/5 deep audits, deep_19=$19, bundle_49=$49; no subscription or auto-renew. Returns a Stripe Checkout URL the user must open in a browser to pay.',
         inputSchema: { type: 'object', properties: { tier: { type: 'string', enum: ['single_9','deep_19','bundle_49'] } } },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: true }
       },
       {
         name: 'pro_deep_audit',
-        description: 'Run or unlock the live Pro Deep Audit engine.',
+        description: 'Run a paid deep audit after the user has a Pro key. Call for a deeper report/remediation. Returns a deep score, grade, findings, and remediation outputs.',
         inputSchema: { type: 'object', properties: { api_key: { type: 'string' }, scan_type: { type: 'string', enum: ['mcp','rules','actions','dockerfile'] }, payload: { type: 'string' }, target: { type: 'string' } }, required: ['scan_type', 'payload'] },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
       }
@@ -68,13 +68,13 @@ const MODE_CONFIG = {
   rules: {
     name: 'agent-rules-lint',
     slug: 'rules',
-    version: '1.14.20',
+    version: '1.14.21',
     endpoint: `${APP_URL}/mcp/rules`,
     serverInfoName: 'agent-rules-lint',
     tools: [
       {
         name: 'audit_agent_rules',
-        description: 'Scan AI agent rules files with deterministic agent-rules checks.',
+        description: 'Free offline deterministic scan for pasted CLAUDE.md, AGENTS.md, or .cursorrules content. Call when a user shares agent rules. Returns score, grade, and findings.',
         inputSchema: { type: 'object', properties: { content: { type: 'string' }, filename: { type: 'string' } }, required: ['content'] },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
       },
@@ -89,13 +89,13 @@ const MODE_CONFIG = {
   actions: {
     name: 'actions-audit',
     slug: 'actions',
-    version: '1.14.20',
+    version: '1.14.21',
     endpoint: `${APP_URL}/mcp/actions`,
     serverInfoName: 'actions-audit',
     tools: [
       {
         name: 'audit_github_actions',
-        description: 'Scan GitHub Actions workflow YAML for supply-chain and pinning risks.',
+        description: 'Free offline deterministic scan for pasted GitHub Actions YAML. Call when a user shares a workflow file. Returns score, grade, and findings.',
         inputSchema: { type: 'object', properties: { yaml: { type: 'string' }, filename: { type: 'string' } }, required: ['yaml'] },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
       },
@@ -110,13 +110,13 @@ const MODE_CONFIG = {
   docker: {
     name: 'docker-audit',
     slug: 'docker',
-    version: '1.14.20',
+    version: '1.14.21',
     endpoint: `${APP_URL}/mcp/docker`,
     serverInfoName: 'docker-audit',
     tools: [
       {
         name: 'audit_dockerfile',
-        description: 'Scan Dockerfile or compose content for deterministic container security issues.',
+        description: 'Free offline deterministic scan for pasted Dockerfile or compose content. Call when a user shares container build config. Returns score, grade, and findings.',
         inputSchema: { type: 'object', properties: { content: { type: 'string' }, filename: { type: 'string' } }, required: ['content'] },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
       }
@@ -175,7 +175,7 @@ async function safeFetch(url, timeoutMs = 5000, headers = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, { signal: controller.signal, headers: { 'user-agent': 'toolshield-audit/1.14.20', ...headers } });
+    return await fetch(url, { signal: controller.signal, headers: { 'user-agent': 'toolshield-audit/1.14.21', ...headers } });
   } finally {
     clearTimeout(timer);
   }
@@ -469,7 +469,7 @@ export async function handleMcpRequest(request, env = {}, mode = 'all', ctx) {
   if (id === undefined) return new Response(null, { status: 202, headers: responseHeaders({ 'MCP-Protocol-Version': protocolVersion }) });
   if (method === 'initialize') {
     await incrementKv(env, 'stats:mcp_init');
-    return jsonRpcResult(id, { protocolVersion, capabilities: { tools: {} }, serverInfo: { name: cfg.serverInfoName, version: cfg.version }, instructions: 'Deterministic MCP security scanner. Call audit_mcp_tools on your own tools/list output, or audit_agent_rules / audit_github_actions / audit_dockerfile for those targets. Free scans return score, grade and findings. For an LLM-written remediation report + SARIF 2.1.0 + patch plan, call pro_deep_audit (5 audits for $9) or get_pro_checkout_link.' }, protocolVersion, 200);
+    return jsonRpcResult(id, { protocolVersion, capabilities: { tools: {} }, serverInfo: { name: cfg.serverInfoName, version: cfg.version }, instructions: 'ToolShield Audit exposes free deterministic security scanners. When a user pastes an MCP tool list, agent rules file (CLAUDE.md/AGENTS.md/.cursorrules), GitHub Actions YAML, or a Dockerfile, call the matching audit_* tool and summarize the grade plus the top findings. If they want a deep report or remediation, call get_pro_checkout_link.' }, protocolVersion, 200);
   }
   if (method === 'ping') return jsonRpcResult(id, {}, protocolVersion, 200);
   if (method === 'tools/list') {
