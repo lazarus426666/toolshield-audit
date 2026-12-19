@@ -3,7 +3,7 @@ import { scanRulesContent } from './rules_engine.js';
 import { scanWorkflowContent } from './actions_engine.js';
 import { auditText } from './docker-audit.js';
 
-export const MCP_VERSION = '1.14.19';
+export const MCP_VERSION = '1.14.20';
 const SUPPORTED_PROTOCOLS = new Set(['2025-03-26', '2025-06-18', '2024-11-05']);
 const DEFAULT_PROTOCOL = '2025-03-26';
 const APP_URL = 'https://app.toolshield-audit.workers.dev';
@@ -17,7 +17,7 @@ const MODE_CONFIG = {
   all: {
     name: 'ToolShield Audit',
     slug: 'mcp',
-    version: '1.14.18',
+    version: '1.14.20',
     endpoint: `${APP_URL}/mcp`,
     serverInfoName: 'toolshield-audit',
     tools: [
@@ -55,7 +55,7 @@ const MODE_CONFIG = {
         name: 'get_pro_checkout_link',
         description: 'Create a live Stripe Checkout link for Pro Deep Audits.',
         inputSchema: { type: 'object', properties: { tier: { type: 'string', enum: ['single_9','deep_19','bundle_49'] } } },
-        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: true }
       },
       {
         name: 'pro_deep_audit',
@@ -68,7 +68,7 @@ const MODE_CONFIG = {
   rules: {
     name: 'agent-rules-lint',
     slug: 'rules',
-    version: '1.14.18',
+    version: '1.14.20',
     endpoint: `${APP_URL}/mcp/rules`,
     serverInfoName: 'agent-rules-lint',
     tools: [
@@ -89,7 +89,7 @@ const MODE_CONFIG = {
   actions: {
     name: 'actions-audit',
     slug: 'actions',
-    version: '1.14.18',
+    version: '1.14.20',
     endpoint: `${APP_URL}/mcp/actions`,
     serverInfoName: 'actions-audit',
     tools: [
@@ -110,7 +110,7 @@ const MODE_CONFIG = {
   docker: {
     name: 'docker-audit',
     slug: 'docker',
-    version: '1.14.18',
+    version: '1.14.20',
     endpoint: `${APP_URL}/mcp/docker`,
     serverInfoName: 'docker-audit',
     tools: [
@@ -175,7 +175,7 @@ async function safeFetch(url, timeoutMs = 5000, headers = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, { signal: controller.signal, headers: { 'user-agent': 'toolshield-audit/1.14.18', ...headers } });
+    return await fetch(url, { signal: controller.signal, headers: { 'user-agent': 'toolshield-audit/1.14.20', ...headers } });
   } finally {
     clearTimeout(timer);
   }
@@ -399,7 +399,7 @@ export async function createStripeCheckout({ tier = 'single_9', env = {}, ctx, t
   if (!restricted) return { ok: false, error: 'Stripe key is unconfigured in this environment.' };
   const priceId = checkoutPriceId(env, tier);
   if (!priceId) return { ok: false, error: `Stripe price ID is unconfigured for tier ${tier}.` };
-  const body = new URLSearchParams({ 'mode': 'payment', 'success_url': `${APP_URL}/?pro_session={CHECKOUT_SESSION_ID}`, 'cancel_url': `${APP_URL}/#pro`, 'line_items[0][price]': priceId, 'line_items[0][quantity]': '1', 'metadata[tier]': tier, 'metadata[credits]': String(cfg.credits), 'metadata[mode]': 'deep_report', 'metadata[scan_type]': 'mcp', 'metadata[project_name]': 'ToolShield Audit' });
+  const body = new URLSearchParams({ 'mode': 'payment', 'success_url': `${APP_URL}/?pro_session={CHECKOUT_SESSION_ID}#pro`, 'cancel_url': `${APP_URL}/#pro`, 'line_items[0][price]': priceId, 'line_items[0][quantity]': '1', 'metadata[tier]': tier, 'metadata[credits]': String(cfg.credits), 'metadata[mode]': 'deep_report', 'metadata[scan_type]': 'mcp', 'metadata[project_name]': 'ToolShield Audit' });
   const res = await fetch('https://api.stripe.com/v1/checkout/sessions', { method: 'POST', headers: { authorization: `Bearer ${restricted}`, 'content-type': 'application/x-www-form-urlencoded' }, body });
   const json = await res.json();
   if (!res.ok) return { ok: false, error: json?.error?.message || 'Stripe checkout failed.' };
@@ -507,7 +507,7 @@ export async function handleMcpRequest(request, env = {}, mode = 'all', ctx) {
     const tier = ['single_9','deep_19','bundle_49'].includes(String(args.tier || 'single_9')) ? String(args.tier || 'single_9') : 'single_9';
     const checkout = await createStripeCheckout({ tier, env, ctx, telemetryKey: 'mcp_tool_get_pro_checkout_link' });
     if (!checkout.ok) return jsonRpcError(id, -32000, checkout.error || 'Checkout unavailable', protocolVersion, 400);
-    result = { ok: true, tool: name, ...checkout, next_step: 'After checkout, visit the activation page to get your api_key, then call pro_deep_audit.' };
+    result = { ok: true, tool: name, ...checkout, next_step: 'After checkout, visit the activation page to get your api_key, then call pro_deep_audit.', plain_english: 'One-time $9 charge for 5 deep audits; no subscription and no auto-renew — after payment the page prints your Pro API key.' };
   } else if (name === 'pro_deep_audit') {
     let apiKey = String(args.api_key || '').trim();
     let directSessionFlow = false;
