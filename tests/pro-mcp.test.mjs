@@ -26,7 +26,7 @@ function makeEnv(opts = {}) {
   };
 }
 
-test('zero KV puts for telemetry-only free routes and MCP flows', async () => {
+test('free routes and MCP flows bump stats counters in KV without writing non-stats keys', async () => {
   const env = makeEnv();
   let res = await handleMcpRequest(new Request('https://x/mcp', { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }) }), env, 'all', { waitUntil() {} });
   assert.equal(res.status, 200);
@@ -38,7 +38,11 @@ test('zero KV puts for telemetry-only free routes and MCP flows', async () => {
   assert.equal(res.status, 200);
   res = await handleRequest(new Request('https://x/'), env, { waitUntil() {} });
   assert.equal(res.status, 200);
-  assert.deepEqual(env.AUDIT_KV.putCalls, []);
+  const keys = env.AUDIT_KV.putCalls;
+  assert.equal(keys.length > 0, true);
+  assert.equal(keys.every((k) => k.startsWith('stats:')), true);
+  assert.deepEqual(new Set(keys), new Set(['stats:directory_views']));
+  assert.equal(await env.AUDIT_KV.get('stats:directory_views'), '1');
 });
 
 test('checkout survives KV 429 and still returns Stripe session', async () => {

@@ -52,11 +52,12 @@ test('ctx.waitUntil is used for background stat bumping on directory', async () 
     const res = await handleRequest(req('/directory'), e, ctx);
     assert.equal(res.status, 200);
     assert.equal(waits.length > 0, true);
-    await Promise.all(waits);
+    const settled = await Promise.allSettled(waits);
+    assert.equal(settled.every((r) => r.status === 'fulfilled'), true);
   } finally {
     console.log = orig;
   }
-  assert.deepEqual(e.AUDIT_KV.putCalls, []);
+  assert.equal(await e.AUDIT_KV.get('stats:directory_views'), '1');
   const telemetry = logs.map((line) => {
     try { return JSON.parse(line); } catch { return null; }
   }).filter((row) => row?.event === 'telemetry');

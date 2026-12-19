@@ -13,7 +13,7 @@ const TEXT_HEADERS = { 'content-type': 'text/plain; charset=utf-8' };
 const HTML_HEADERS = { 'content-type': 'text/html; charset=utf-8' };
 const SVG_HEADERS = { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=86400' };
 const XML_HEADERS = { 'content-type': 'application/xml; charset=utf-8' };
-const VERSION = '1.14.14';
+const VERSION = '1.14.15';
 const INDEXNOW_KEY = 'e7b4c9a2f1d84e3b9a6c5d0f2e1b8a4c';
 const PRO_KEY_PREFIX = 'pro_key:';
 
@@ -54,10 +54,11 @@ async function readBody(request) { const buf = await request.clone().arrayBuffer
 async function readJsonBody(request) { const body = await readBody(request); if (body.tooLarge) return body; try { return { ...body, json: JSON.parse(body.text || '{}') }; } catch { return { ...body, json: {} }; } }
 async function kvGet(env, key) { return env.AUDIT_KV?.get ? await env.AUDIT_KV.get(key) : null; }
 async function kvPut(env, key, value, ttl) { if (env.AUDIT_KV?.put) await env.AUDIT_KV.put(key, value, ttl ? { expirationTtl: ttl } : undefined); }
+async function kvIncr(env, key, by = 1) { try { const cur = Number(await kvGet(env, key) || '0'); const next = (Number.isFinite(cur) ? cur : 0) + by; await kvPut(env, key, String(next)); return next; } catch (e) { return null; } }
 function logTelemetry(metric, extra = {}) { try { console.log(JSON.stringify({ event: 'telemetry', metric, ts: Date.now(), ...extra })); } catch {} }
 function bumpStatBg(ctx, env, key, extra = {}) {
   const metric = String(key || '').replace(/^stats:/, '');
-  const promise = Promise.resolve().then(() => logTelemetry(metric, extra));
+  const promise = Promise.resolve().then(() => logTelemetry(metric, extra)).then(() => env && env.AUDIT_KV ? kvIncr(env, `stats:${metric}`) : null).catch(() => null);
   if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(promise);
   return promise;
 }

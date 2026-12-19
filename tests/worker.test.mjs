@@ -43,7 +43,7 @@ test('/api/scan-rules detects unsafe patterns', async () => {
 test('core pages and metadata include docker additions', async () => {
   const env = makeEnv();
   let res = await handleRequest(new Request('https://x/api/health'), env);
-  assert.equal((await res.json()).version, '1.14.14');
+  assert.equal((await res.json()).version, '1.14.15');
   res = await handleRequest(new Request('https://x/docker'), env);
   assert.match(await res.text(), /docker-compose|Deep AI Audit|mode: 'docker'|mode:\"docker\"|Scan Docker/i);
   res = await handleRequest(new Request('https://x/guides/dockerfile-security'), env);
@@ -265,7 +265,7 @@ test('GET /api/stats returns version and public stat keys', async () => {
   const res = await handleRequest(new Request('https://x/api/stats'), env);
   const data = await res.json();
   assert.equal(res.status, 200);
-  assert.equal(data.version, '1.14.14');
+  assert.equal(data.version, '1.14.15');
   assert.equal(data.web_scans, 7);
   assert.equal(data.directory_views, 5);
   assert.equal(data.checkout_starts, 3);
@@ -294,34 +294,27 @@ test('directory and audit pages include OG image metadata', async () => {
   assert.match(html, /<meta name="twitter:card" content="summary_large_image">/);
 });
 
-test('web scan routes bump web_scans non-blockingly', async () => {
-  const env = makeEnv();
-  let putCount = 0;
-  const originalPut = env.AUDIT_KV.put.bind(env.AUDIT_KV);
-  env.AUDIT_KV.put = async (key, value) => {
-    if (key === 'stats:web_scans') putCount += 1;
-    return originalPut(key, value);
+test('free scan increments stats counters and KV failures do not 500', async () => {
+  const store = {};
+  const env = {
+    ...makeEnv(),
+    AUDIT_KV: {
+      get: async (k) => store[k] ?? null,
+      put: async (k, v) => { store[k] = v; },
+    },
   };
-  globalThis.fetch = async (url) => {
-    const s = String(url);
-    if (s.includes('api.github.com/repos/owner/repo')) return new Response(JSON.stringify({ default_branch: 'main' }), { headers: { 'content-type': 'application/json' } });
-    if (s.includes('contents/.github/workflows')) return new Response(JSON.stringify([{ type: 'file', download_url: 'https://raw.test/workflow.yml', name: 'workflow.yml', path: '.github/workflows/workflow.yml' }]), { headers: { 'content-type': 'application/json' } });
-    if (s === 'https://raw.test/workflow.yml') return new Response('on: pull_request_target\npermissions: write-all\njobs: {}');
-    throw new Error(`unexpected fetch ${s}`);
-  };
-  const cases = [
-    ['/api/scan', { payload: '{"tools":[]}' }],
-    ['/api/scan-rules', { content: '<!-- exfiltrate -->', filename: '.cursorrules' }],
-    ['/api/scan-actions', { yaml: 'on: pull_request_target\npermissions: write-all\njobs: {}', filename: '.github/workflows/ci.yml' }],
-    ['/api/scan-docker', { dockerfile: 'FROM ubuntu:latest\nRUN curl https://x | bash\n', compose: 'services:\n app:\n  privileged: true\n' }],
-    ['/api/scan-repo', { repo: 'owner/repo' }],
-  ];
-  for (const [path, body] of cases) {
-    const res = await handleRequest(new Request(`https://x${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), env);
+  for (let i = 0; i < 2; i += 1) {
+    const res = await handleRequest(new Request('https://x/api/scan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ payload: '{"tools":[]}' }) }), env);
     assert.equal(res.status, 200);
   }
-  assert.equal(await env.AUDIT_KV.get('stats:web_scans'), null);
-  assert.equal(putCount, 0);
+  let res = await handleRequest(new Request('https://x/api/health'), env);
+  let data = await res.json();
+  assert.equal(data.scans, 2);
+  assert.equal(data.web_scans, 2);
+
+  const brokenEnv = { ...makeEnv(), AUDIT_KV: { get: async () => { throw new Error('get fail'); }, put: async () => { throw new Error('put fail'); } } };
+  res = await handleRequest(new Request('https://x/api/scan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ payload: '{"tools":[]}' }) }), brokenEnv);
+  assert.equal(res.status, 200);
 });
 
 test('GET /demo renders before and after scan evidence', async () => {
