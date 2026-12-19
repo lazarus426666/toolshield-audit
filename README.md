@@ -1,11 +1,12 @@
 # ToolShield Audit
 
-[![Release v1.14.23](https://img.shields.io/badge/release-v1.14.23-blue)](https://github.com/lazarus426666/toolshield-audit/releases/tag/v1.14.23)
+[![Release v1.14.24](https://img.shields.io/badge/release-v1.14.24-blue)](https://github.com/lazarus426666/toolshield-audit/releases/tag/v1.14.24)
 [![MIT License](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 [![Live Web Scanner](https://img.shields.io/badge/live-web%20scanner-https%3A%2F%2Fapp.toolshield-audit.workers.dev-brightgreen)](https://app.toolshield-audit.workers.dev)
 [![Glama](https://glama.ai/mcp/servers/lazarus426666/toolshield-audit/badges/score.svg)](https://glama.ai/mcp/servers/lazarus426666/toolshield-audit)
 
 Free live scanner: https://app.toolshield-audit.workers.dev/
+When to use: if you have an MCP tool manifest (mcp.json), agent rules file, GitHub Actions workflow, Dockerfile, or public repo you want checked, call the MCP server at https://app.toolshield-audit.workers.dev/mcp — the initialize response lists the call order.
 
 | Free scanner | Pro audit |
 | --- | --- |
@@ -67,7 +68,7 @@ Try the [hosted AI rules scanner](https://app.toolshield-audit.workers.dev/rules
 [Compare all four tools](https://lazarus426666.github.io/)
 
 
-## v1.14.23 endpoints
+## v1.14.24 endpoints
 - `/actions`
 - `/guides/github-actions-security` and `/guides/github-actions-supply-chain`
 - `/api/scan-actions`
