@@ -1,8 +1,9 @@
 # ToolShield Audit
 
-[![Release v1.14.17](https://img.shields.io/badge/release-v1.14.17-blue)](https://github.com/lazarus426666/toolshield-audit/releases/tag/v1.14.17)
+[![Release v1.14.23](https://img.shields.io/badge/release-v1.14.23-blue)](https://github.com/lazarus426666/toolshield-audit/releases/tag/v1.14.23)
 [![MIT License](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 [![Live Web Scanner](https://img.shields.io/badge/live-web%20scanner-https%3A%2F%2Fapp.toolshield-audit.workers.dev-brightgreen)](https://app.toolshield-audit.workers.dev)
+[![Glama](https://glama.ai/mcp/servers/lazarus426666/toolshield-audit/badges/score.svg)](https://glama.ai/mcp/servers/lazarus426666/toolshield-audit)
 
 Free live scanner: https://app.toolshield-audit.workers.dev/
 
@@ -36,6 +37,13 @@ One-line config snippet:
 {"mcpServers":{"toolshield-audit":{"url":"https://app.toolshield-audit.workers.dev/mcp"}}}
 ```
 
+## Safety rating on Glama
+
+See the [Glama MCP server directory](https://glama.ai/mcp/servers/lazarus426666/toolshield-audit).
+ToolShield is listed there with a B rating.
+The directory page provides the public server listing and badge.
+Use it as a quick external reference alongside the project docs.
+
 ## GitHub Repo Scanner
 
 Start here: open the live scanner at https://app.toolshield-audit.workers.dev and run a quick scan from the web UI, or use the CLI against a local manifest if you already have one.
@@ -59,7 +67,7 @@ Try the [hosted AI rules scanner](https://app.toolshield-audit.workers.dev/rules
 [Compare all four tools](https://lazarus426666.github.io/)
 
 
-## v1.14.17 endpoints
+## v1.14.23 endpoints
 - `/actions`
 - `/guides/github-actions-security` and `/guides/github-actions-supply-chain`
 - `/api/scan-actions`
