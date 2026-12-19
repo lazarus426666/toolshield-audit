@@ -51,7 +51,7 @@ test('indexnow key file route serves text/plain key', async () => {
 test('core pages and metadata include docker additions', async () => {
   const env = makeEnv();
   let res = await handleRequest(new Request('https://x/api/health'), env);
-  assert.equal((await res.json()).version, '1.14.21');
+  assert.equal((await res.json()).version, '1.14.22');
   res = await handleRequest(new Request('https://x/docker'), env);
   assert.match(await res.text(), /docker-compose|Deep AI Audit|mode: 'docker'|mode:\"docker\"|Scan Docker/i);
   res = await handleRequest(new Request('https://x/guides/dockerfile-security'), env);
@@ -61,7 +61,10 @@ test('core pages and metadata include docker additions', async () => {
   assert.match(xml, /\/docker/);
   assert.match(xml, /\/guides\/dockerfile-security/);
   res = await handleRequest(new Request('https://x/llms.txt'), env);
-  assert.match(await res.text(), /docker_mcp/);
+  const llmsBody = await res.text();
+  assert.match(llmsBody, /WHEN TO CALL/);
+  assert.match(llmsBody, /audit_dockerfile/);
+  assert.ok(llmsBody.length > 1200, `llms.txt too short: ${llmsBody.length}`);
   res = await handleRequest(new Request('https://x/openapi.json'), env);
   assert.match(await res.text(), /scan-docker/);
 });
@@ -273,7 +276,7 @@ test('GET /api/stats returns version and public stat keys', async () => {
   const res = await handleRequest(new Request('https://x/api/stats'), env);
   const data = await res.json();
   assert.equal(res.status, 200);
-  assert.equal(data.version, '1.14.21');
+  assert.equal(data.version, '1.14.22');
   assert.equal(data.web_scans, 7);
   assert.equal(data.directory_views, 5);
   assert.equal(data.checkout_starts, 3);
