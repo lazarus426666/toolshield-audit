@@ -1,12 +1,12 @@
 import { renderHomePage, renderReportPage } from './ui.js';
 import { scanInput, toMarkdown, toSarif } from './scanner.js';
+import { VERSION } from './version.js';
 
 const MAX_BODY_BYTES = 256 * 1024;
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' };
 const TEXT_HEADERS = { 'content-type': 'text/plain; charset=utf-8' };
 const HTML_HEADERS = { 'content-type': 'text/html; charset=utf-8' };
 const XML_HEADERS = { 'content-type': 'application/xml; charset=utf-8' };
-const VERSION = '1.14.26';
 
 function securityHeaders(extra = {}) {
   return {

@@ -1,6 +1,7 @@
+import { VERSION } from './version.js';
+
 const APP_URL = 'https://app.toolshield-audit.workers.dev';
 const CANONICAL = `${APP_URL}/`;
-const VERSION = '1.14.26';
 const REMOTE_MCP_URL = `${APP_URL}/mcp`;
 const ACTIONS_SAMPLE = `name: ci
 on:

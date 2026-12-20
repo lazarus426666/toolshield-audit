@@ -1,6 +1,6 @@
 # ToolShield Audit
 
-[![Release v1.14.25](https://img.shields.io/badge/release-v1.14.25-blue)](https://github.com/lazarus426666/toolshield-audit/releases/tag/v1.14.25)
+[![Release v1.14.29](https://img.shields.io/badge/release-v1.14.29-blue)](https://github.com/lazarus426666/toolshield-audit/releases/tag/v1.14.29)
 [![MIT License](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 [![Live Web Scanner](https://img.shields.io/badge/live-web%20scanner-https%3A%2F%2Fapp.toolshield-audit.workers.dev-brightgreen)](https://app.toolshield-audit.workers.dev)
 [![Glama](https://glama.ai/mcp/servers/lazarus426666/toolshield-audit/badges/score.svg)](https://glama.ai/mcp/servers/lazarus426666/toolshield-audit)
@@ -68,7 +68,7 @@ Try the [hosted AI rules scanner](https://app.toolshield-audit.workers.dev/rules
 [Compare all four tools](https://lazarus426666.github.io/)
 
 
-## v1.14.25 endpoints
+## v1.14.29 endpoints
 - `/actions`
 - `/guides/github-actions-security` and `/guides/github-actions-supply-chain`
 - `/api/scan-actions`

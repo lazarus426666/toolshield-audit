@@ -6,6 +6,7 @@ import { scanRulesContent } from './rules_engine.js';
 import { scanWorkflowContent } from './actions_engine.js';
 import { handleMcpRequest, runRepoAudit as scanGitHubRepo } from './mcp_http.js';
 import { auditText } from './docker-audit.js';
+import { VERSION } from './version.js';
 
 const MAX_BODY_BYTES = 150 * 1024;
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' };
@@ -13,7 +14,6 @@ const TEXT_HEADERS = { 'content-type': 'text/plain; charset=utf-8' };
 const HTML_HEADERS = { 'content-type': 'text/html; charset=utf-8' };
 const SVG_HEADERS = { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=86400' };
 const XML_HEADERS = { 'content-type': 'application/xml; charset=utf-8' };
-const VERSION = '1.14.26';
 const APP_URL = 'https://app.toolshield-audit.workers.dev';
 const DISCOVERY_TOOL_NAMES = ['audit_mcp_tools', 'audit_agent_rules', 'audit_github_actions', 'audit_github_repo', 'audit_dockerfile', 'get_pro_checkout_link', 'pro_deep_audit'];
 const INDEXNOW_KEY = 'b3d8dee591d25fe49fc0a64c3b1225d9';

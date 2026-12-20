@@ -1,0 +1,15 @@
+name = "app"
+main = "src/worker.js"
+compatibility_date = "2024-01-01"
+workers_dev = true
+
+[vars]
+AZURE_MODEL = "gpt-5.4-mini"
+PUBLIC_BASE_URL = "https://app.toolshield-audit.workers.dev"
+STRIPE_PRICE_SINGLE_9 = "price_1Un7UARGqcS2hSAME9QWZVWd"
+STRIPE_PRICE_DEEP_19 = "price_1UmqA4RGqcS2hSAMs8CE8avb"
+STRIPE_PRICE_BUNDLE_49 = "price_1UmqA5RGqcS2hSAMKi6WYZlI"
+
+[[kv_namespaces]]
+binding = "AUDIT_KV"
+id = "d2c5afc17afc4b459564242fc02005fc"
