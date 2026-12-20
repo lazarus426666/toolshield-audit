@@ -110,6 +110,9 @@ for (const [tier, credits, priceId, sessionId] of cases) {
     assert.equal(checkoutRes.status, 200);
     const checkout = await checkoutRes.json();
     assert.equal(checkout.sessionId, sessionId);
+    assert.equal(checkout.audits_included, credits);
+    assert.equal(checkout.price_usd, { single_9: 9, deep_19: 19, bundle_49: 49 }[tier]);
+    assert.equal(checkout.tier, tier);
     assert.equal(checkout.request.tier, tier);
     assert.equal(checkout.request.projectName, projectName);
     assert.equal(checkout.request.scanType, scanType);

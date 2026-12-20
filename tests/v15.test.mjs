@@ -72,6 +72,8 @@ test('/api/checkout accepts tier/plan aliases and payload variants', async () =>
   let res = await handleRequest(req('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ scan_type: 'actions', yaml: 'on: push', filename: '.github/workflows/ci.yml' }) }), e);
   let data = await res.json();
   assert.equal(data.request.scanType, 'actions');
+  assert.equal(data.audits_included, 5);
+  assert.equal(data.price_usd, 9);
   res = await handleRequest(req('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ scan_type: 'repo', plan: 'pro_starter', target: 'owner/repo' }) }), e);
   data = await res.json();
   assert.equal(data.request.scanType, 'repo');
