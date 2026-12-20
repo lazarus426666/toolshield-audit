@@ -1,4 +1,6 @@
 # ToolShield Audit
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-lazarus426666-toolshield-audit-33010ae8/badge.svg)](https://www.tensorblock.co/mcp/servers/github-lazarus426666-toolshield-audit-33010ae8)
+
 
 [![Release v1.14.25](https://img.shields.io/badge/release-v1.14.25-blue)](https://github.com/lazarus426666/toolshield-audit/releases/tag/v1.14.25)
 [![MIT License](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
