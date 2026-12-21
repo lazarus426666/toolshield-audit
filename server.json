@@ -7,12 +7,28 @@
     "url": "https://github.com/lazarus426666/toolshield-audit",
     "source": "github"
   },
-  "version": "1.14.29",
+  "version": "1.14.30",
   "websiteUrl": "https://app.toolshield-audit.workers.dev",
   "remotes": [
     {
       "type": "streamable-http",
       "url": "https://app.toolshield-audit.workers.dev/mcp"
+    }
+  ],
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "toolshield-audit",
+      "version": "1.14.30",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "--mcp"
+        }
+      ]
     }
   ]
 }
