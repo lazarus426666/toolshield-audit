@@ -41,8 +41,9 @@ test('free routes and MCP flows bump stats counters in KV without writing non-st
   const keys = env.AUDIT_KV.putCalls;
   assert.equal(keys.length > 0, true);
   assert.equal(keys.every((k) => k.startsWith('stats:')), true);
-  assert.deepEqual(new Set(keys), new Set(['stats:directory_views']));
+  assert.deepEqual(new Set(keys), new Set(['stats:directory_views', 'stats:homepage_views']));
   assert.equal(await env.AUDIT_KV.get('stats:directory_views'), '1');
+  assert.equal(await env.AUDIT_KV.get('stats:homepage_views'), '1');
 });
 
 test('checkout survives KV 429 and still returns Stripe session', async () => {

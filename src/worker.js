@@ -218,13 +218,18 @@ async function handleFreeScan(request, env) {
   const counts = { critical: 0, high: 0, medium: 0, low: 0 };
   for (const f of findings) if (counts[f.severity] !== undefined) counts[f.severity]++;
   await safeBumpStat(env, 'stats:free_scans');
-  const rawEmail = typeof json.email === 'string' ? json.email.trim() : typeof json.customer_email === 'string' ? json.customer_email.trim() : '';
-  const normalizedEmail = rawEmail.toLowerCase();
-  const looksLikeEmail = normalizedEmail && normalizedEmail.length <= 254 && normalizedEmail.includes('@') && normalizedEmail.includes('.');
-  if (looksLikeEmail) {
-    safeKvPut(env, `lead:${normalizedEmail}`, JSON.stringify({ email: normalizedEmail, source: 'free_scan', scan_type: 'mcp', createdAt: new Date().toISOString() }), 1209600).catch(() => false);
-    safeBumpStat(env, 'stats:leads').catch(() => null);
-  }
+  try {
+    const rawEmail = typeof json.email === 'string' ? json.email
+      : typeof json.customer_email === 'string' ? json.customer_email
+      : typeof json.contact?.email === 'string' ? json.contact.email
+      : '';
+    const normalizedEmail = rawEmail.trim().toLowerCase();
+    const emailRe = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
+    if (normalizedEmail.length <= 254 && emailRe.test(normalizedEmail)) {
+      await safeKvPut(env, `lead:${normalizedEmail}`, JSON.stringify({ email: normalizedEmail, source: 'free_scan', scan_type: 'mcp', createdAt: new Date().toISOString() }), 1209600).catch(() => false);
+      await safeBumpStat(env, 'stats:leads').catch(() => null);
+    }
+  } catch {}
   return jsonResponse({
     ok: true,
     score: report.score,

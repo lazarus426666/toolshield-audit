@@ -53,6 +53,22 @@ test('POST free scan with invalid email does not write lead key', async () => {
   assert.equal(await env.AUDIT_KV.get('lead:not-an-email'), null);
 });
 
+test('POST free scan with legacy customer_email writes lead key', async () => {
+  const env = makeEnv();
+  const res = await handleRequest(new Request('https://x/api/free-scan', {
+    method: 'POST',
+    body: JSON.stringify({ payload: scanPayload, customer_email: 'Legacy@Example.com' })
+  }), env);
+  assert.equal(res.status, 200);
+  const leadRaw = await env.AUDIT_KV.get('lead:legacy@example.com');
+  assert.ok(leadRaw);
+  const lead = JSON.parse(leadRaw);
+  assert.equal(lead.email, 'legacy@example.com');
+  assert.equal(lead.source, 'free_scan');
+  assert.equal(lead.scan_type, 'mcp');
+  assert.match(lead.createdAt, /^\d{4}-\d{2}-\d{2}T/);
+});
+
 test('GET / increments stats:homepage_views when ctx.waitUntil is provided', async () => {
   const env = makeEnv();
   const pending = [];
