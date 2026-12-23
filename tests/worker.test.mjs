@@ -412,3 +412,18 @@ test('SEO pages return HTML with expected titles and no internal codenames', asy
     assert.doesNotMatch(html, SEO_CODENAMES);
   }
 });
+
+test('/audit owner/repo rejects invalid names with 400', async () => {
+  const res = await handleRequest(new Request('https://x/audit/bad%3Cowner/repo'));
+  assert.equal(res.status, 400);
+  assert.match(await res.text(), /Invalid repository/);
+});
+
+test('/audit owner/repo renders escaped repo audit page', async () => {
+  const res = await handleRequest(new Request('https://x/audit/octo-cat/repo.name'));
+  const body = await res.text();
+  assert.equal(res.status, 200);
+  assert.match(body, /ToolShield Audit report for octo-cat\/repo\.name/);
+  assert.match(body, /\/badge\/repo\/octo-cat\/repo\.name\.svg/);
+  assert.match(body, /action="\/api\/scan-repo"/);
+});
