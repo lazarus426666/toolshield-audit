@@ -63,6 +63,12 @@ const MODE_CONFIG = {
         description: 'Run a paid deep audit after the user has a Pro key. Call for a deeper report/remediation. Returns a deep score, grade, findings, and remediation outputs.',
         inputSchema: { type: 'object', properties: { api_key: { type: 'string' }, scan_type: { type: 'string', enum: ['mcp','rules','actions','dockerfile'] }, payload: { type: 'string' }, target: { type: 'string' } }, required: ['scan_type', 'payload'] },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+      },
+      {
+        name: 'claim_pro_key',
+        description: 'Claim a Pro API key after paying. Call with the session_id shown on the Stripe success page to retrieve your api_key. Idempotent: safe to call multiple times.',
+        inputSchema: { type: 'object', properties: { session_id: { type: 'string', pattern: '^cs_(test|live)_[A-Za-z0-9]{20,}$' } }, required: ['session_id'] },
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }
       }
     ]
   },
@@ -296,7 +302,7 @@ async function azureChat(prompt, env = {}) {
 }
 
 export const MCP_TOOL_NAMES = [
-  'audit_mcp_tools', 'audit_agent_rules', 'audit_github_actions', 'audit_github_repo', 'audit_dockerfile', 'get_pro_checkout_link', 'pro_deep_audit'
+  'audit_mcp_tools', 'audit_agent_rules', 'audit_github_actions', 'audit_github_repo', 'audit_dockerfile', 'get_pro_checkout_link', 'pro_deep_audit', 'claim_pro_key'
 ];
 
 const PRICE_MAP = { single_9: { price: 9, credits: 5, priceIdEnv: 'STRIPE_PRICE_SINGLE_9' }, deep_19: { price: 19, credits: 25, priceIdEnv: 'STRIPE_PRICE_DEEP_19' }, bundle_49: { price: 49, credits: 100, priceIdEnv: 'STRIPE_PRICE_BUNDLE_49' } };
@@ -544,6 +550,15 @@ export async function handleMcpRequest(request, env = {}, mode = 'all', ctx) {
       if (!live.ok) return jsonRpcError(id, live.invalid ? -32602 : -32001, live.error || 'Pro Deep Audit failed', protocolVersion, live.invalid ? 400 : 401);
       result = directSessionFlow ? { ok: true, ...live, api_key: apiKey } : { ok: true, tool: name, ...live, api_key: apiKey };
     }
+  } else if (name === 'claim_pro_key') {
+    const sid = String(args.session_id || '').trim();
+    if (!sid || !/^cs_(test|live)_[A-Za-z0-9]{20,}$/.test(sid)) {
+      return jsonRpcError(id, -32602, 'Invalid or missing session_id', protocolVersion, 400);
+    }
+    const ensured = await ensurePaidApiKey(sid, env);
+    if (!ensured) return jsonRpcError(id, -32001, 'Session not paid or not found', protocolVersion, 401);
+    const rec = ensured.record;
+    result = { ok: true, api_key: ensured.api_key, audits: Number(rec.credits_remaining ?? rec.credits_total ?? 0) };
   }
 
   await scheduleKvIncrement(env, ctx, 'stats:mcp_calls');
