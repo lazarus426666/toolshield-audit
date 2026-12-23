@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { handleRequest } from '../src/worker.js';
 import { renderDirectoryPage, getDirectoryApiPayload } from '../src/directory.js';
 
@@ -80,6 +83,52 @@ test('/api/pro/activate maps missing metadata tier session to 5 credits and pres
   const deepRes = await handleRequest(new Request('https://x/api/pro/activate?session_id=cs_test_deeppaidabcdefghijklmnopqr'), envObj);
   const deepData = await deepRes.json();
   assert.equal(deepData.credits_total, 25);
+});
+
+
+
+test('GET /audit/owner/repo bumps stats:report_views and GET /report still does', async () => {
+  const envObj = env();
+  const waits = [];
+  const ctx = { waitUntil(p) { waits.push(Promise.resolve(p)); } };
+  let res = await handleRequest(new Request('https://x/audit/modelcontextprotocol/servers'), envObj, ctx);
+  assert.ok(res.status === 200 || res.status === 400, `unexpected status ${res.status}`);
+  await Promise.all(waits.splice(0));
+  assert.equal(await envObj.AUDIT_KV.get('stats:report_views'), '1');
+  res = await handleRequest(new Request('https://x/report'), envObj, ctx);
+  assert.ok(res.status === 200 || res.status === 400, `unexpected report status ${res.status}`);
+  await Promise.all(waits.splice(0));
+  assert.equal(await envObj.AUDIT_KV.get('stats:report_views'), '2');
+});
+
+test('checkout captures lead once and does not double-bump stats:leads', async () => {
+  const envObj = env();
+  let seq = 0;
+  globalThis.fetch = async (url, init = {}) => {
+    if (String(url) === 'https://api.stripe.com/v1/checkout/sessions') {
+      seq += 1;
+      return new Response(JSON.stringify({ id: `cs_checkout_${seq}`, url: `https://stripe.test/checkout-${seq}` }), { headers: { 'content-type': 'application/json' } });
+    }
+    throw new Error(`unexpected fetch ${url}`);
+  };
+  let res = await handleRequest(new Request('https://x/api/checkout', { method: 'POST', body: JSON.stringify({ tier: 'single_9', payload: '{"tools":[]}', email: 'Buyer@Example.com' }) }), envObj);
+  assert.equal(res.status, 200);
+  const leadRaw = await envObj.AUDIT_KV.get('lead:buyer@example.com');
+  assert.ok(leadRaw);
+  const lead = JSON.parse(leadRaw);
+  assert.equal(lead.email, 'buyer@example.com');
+  assert.equal(lead.source, 'checkout');
+  assert.match(lead.createdAt, /^\d{4}-\d{2}-\d{2}T/);
+  assert.equal(await envObj.AUDIT_KV.get('stats:leads'), '1');
+  res = await handleRequest(new Request('https://x/api/checkout', { method: 'POST', body: JSON.stringify({ tier: 'single_9', payload: '{"tools":[]}', contact: { email: 'buyer@example.com' } }) }), envObj);
+  assert.equal(res.status, 200);
+  assert.equal(await envObj.AUDIT_KV.get('stats:leads'), '1');
+});
+
+test('free scan success branch persists captured email to both localStorage keys in source', () => {
+  const uiSource = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'ui.js'), 'utf8');
+  assert.match(uiSource, /localStorage\.setItem\("freeScanEmail",capturedEmail\)/);
+  assert.match(uiSource, /localStorage\.setItem\("ts_free_scan_email",capturedEmail\)/);
 });
 
 test('/directory JSON-LD includes Dataset and ItemList', async () => {

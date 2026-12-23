@@ -14,7 +14,7 @@ function makeEnv() {
 
 const scanPayload = JSON.stringify({ tools: [] });
 
-test('POST free scan with email writes lowercased lead key', async () => {
+test('POST free scan with email writes lowercased lead key and increments leads + free_scans', async () => {
   const env = makeEnv();
   const res = await handleRequest(new Request('https://x/api/free-scan', {
     method: 'POST',
@@ -28,6 +28,8 @@ test('POST free scan with email writes lowercased lead key', async () => {
   assert.equal(lead.source, 'free_scan');
   assert.equal(lead.scan_type, 'mcp');
   assert.match(lead.createdAt, /^\d{4}-\d{2}-\d{2}T/);
+  assert.equal(await env.AUDIT_KV.get('stats:leads'), '1');
+  assert.equal(await env.AUDIT_KV.get('stats:free_scans'), '1');
 });
 
 test('POST free scan without email writes no lead key and still returns 200', async () => {
