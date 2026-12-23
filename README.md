@@ -97,3 +97,21 @@ Paid Pro checkout uses `POST /api/checkout` with `tier: "single_9"`, `tier: "dee
 For 25 audits, one $19 pack costs $26 less than five $9 packs.
 
 Then activate it with `GET /api/pro/activate?session_id=...`. Activated keys can call `/api/pro/status` and `/api/pro/audit` for deterministic scans, AI remediation, and CI gating.
+
+## Pro audit API
+
+Use `Authorization: Bearer ts_live_...` on every Pro request.
+
+```bash
+curl -X POST https://app.toolshield-audit.workers.dev/api/pro/audit \
+  -H "Authorization: Bearer ts_live_YOUR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"tools":[{"name":"weather","description":"Returns the forecast for a city","inputSchema":{"type":"object","properties":{"city":{"type":"string"}}}}]}' \
+  -A "Mozilla/5.0"
+```
+
+Accepted request body shapes: `{"tools":[...]}`, `{"payload":{"tools":[...]}}`, and `{"server":{"tools":[...]}}`.
+Field aliases accepted inside each tool include `name|toolName|title`, `description|desc`, and `inputSchema|input_schema|schema|jsonSchema`.
+If `tools` is empty, `/api/pro/audit` returns HTTP 400 and does not spend a credit.
+Python `urllib` clients should send a `Mozilla/5.0` User-Agent to avoid Cloudflare error 1010 on `workers.dev`.
+Check remaining credits with `GET /api/pro/status` using the same Bearer key.
