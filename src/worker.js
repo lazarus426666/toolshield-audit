@@ -124,7 +124,7 @@ async function handleFreeScan(request, env) {
   const top3 = findings.slice(0, 3).map((f) => ({ id: f.id, severity: f.severity, title: f.title }));
   const counts = { critical: 0, high: 0, medium: 0, low: 0 };
   for (const f of findings) if (counts[f.severity] !== undefined) counts[f.severity]++;
-  safeBumpStat(env, 'stats:free_scans');
+  await safeBumpStat(env, 'stats:free_scans');
   return jsonResponse({
     ok: true,
     score: report.score,
