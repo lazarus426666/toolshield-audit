@@ -83,11 +83,12 @@ async function kvGet(env, key) { return env.AUDIT_KV?.get ? await env.AUDIT_KV.g
 async function kvPut(env, key, value, ttl) { if (env.AUDIT_KV?.put) await env.AUDIT_KV.put(key, value, ttl ? { expirationTtl: ttl } : undefined); }
 async function kvIncr(env, key, by = 1) { try { const cur = Number(await kvGet(env, key) || '0'); const next = (Number.isFinite(cur) ? cur : 0) + by; await kvPut(env, key, String(next)); return next; } catch (e) { return null; } }
 function logTelemetry(metric, extra = {}, env = null) { try { console.log(JSON.stringify({ event: 'telemetry', metric, ts: Date.now(), ...extra })); } catch {}
-  try { const _e = env || globalThis.__toolshield_test_env; if (_e?.AUDIT_KV) void kvIncr(_e, `stats:${metric}`); } catch {}
+  try { const _e = env || globalThis.__toolshield_test_env; if (_e?.AUDIT_KV) return kvIncr(_e, `stats:${metric}`); } catch {}
+  return Promise.resolve(null);
 }
 function bumpStatBg(ctx, env, key, extra = {}) {
   const metric = String(key || '').replace(/^stats:/, '');
-  const promise = Promise.resolve().then(() => logTelemetry(metric, extra)).then(() => env && env.AUDIT_KV ? kvIncr(env, `stats:${metric}`) : null).catch(() => null);
+  const promise = Promise.resolve().then(() => logTelemetry(metric, extra, env)).catch(() => null);
   if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(promise);
   return promise;
 }

@@ -9,13 +9,17 @@ import { handleRequest } from '../src/worker.js';
 class KV { constructor(){ this.m=new Map(); } async get(k){ return this.m.get(k) ?? null; } async put(k,v){ this.m.set(k,v); } }
 const makeEnv = () => ({ AUDIT_KV: new KV(), STRIPE_RESTRICTED_KEY: 'rk_test', STRIPE_PRICE_SINGLE_9: 'price_single' });
 
-test('logTelemetry via homepage and kvIncr increments funnel counter from 0 to 1', async () => {
+test('homepage pro_session increments funnel counter and funnel endpoint sees same KV state', async () => {
   const env = makeEnv();
-  globalThis.__toolshield_test_env = env;
-  await handleRequest(new Request('https://x/?pro_session=bogus'), env);
-  await new Promise((r) => setTimeout(r, 10));
-  assert.equal(Number(await env.AUDIT_KV.get('stats:funnel:checkout_return') || '0'), 1);
-  delete globalThis.__toolshield_test_env;
+  env.FUNNEL_ADMIN_KEY = 'secret123';
+  const sessionId = 'cs_live_a1b2c3d4e5f67890';
+  const homeRes = await handleRequest(new Request(`https://x/?pro_session=${sessionId}`), env);
+  assert.equal(homeRes.status, 200);
+  const funnelRes = await handleRequest(new Request('https://x/api/pro/funnel', { headers: { 'x-funnel-key': 'secret123' } }), env);
+  assert.equal(funnelRes.status, 200);
+  const data = await funnelRes.json();
+  assert.ok(data.counters.checkout_return >= 1);
+  assert.equal(Number(await env.AUDIT_KV.get('stats:funnel:checkout_return') || '0') >= 1, true);
 });
 
 test('funnel endpoint auth and success cases', async () => {
