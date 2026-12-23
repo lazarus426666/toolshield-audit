@@ -42,12 +42,16 @@ function paidSession(overrides = {}) {
   };
 }
 
-test('(a) buildPaidRecordFromSession rejects a $0 complete paid session', async () => {
+test('(a) buildPaidRecordFromSession accepts a fully-discounted $0 complete paid session', async () => {
   const session = paidSession({ amount_total: 0, total_details: { amount_discount: 900 } });
   const mock = mockStripeSession(session);
   try {
-    assert.equal(isPaidSession(session), false);
-    assert.equal(await buildPaidRecordFromSession(session.id, makeEnv()), null);
+    assert.equal(isPaidSession(session), true);
+    const record = await buildPaidRecordFromSession(session.id, makeEnv());
+    assert.equal(record.tier, 'single_9');
+    assert.equal(record.credits_total, 5);
+    assert.equal(record.credits_remaining, 5);
+    assert.equal(record.session_id, session.id);
   } finally { mock.restore(); }
 });
 

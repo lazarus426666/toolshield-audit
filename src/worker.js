@@ -36,7 +36,17 @@ const CREDIT_RESTORE_MAX_ATTEMPTS = 3;
 const CREDIT_RESTORE_RETRY_DELAY_MS = 250;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function restoreProCreditWithRetry(env, apiKey, record) { const d = Number((env && env.CREDIT_RESTORE_RETRY_DELAY_MS) ?? CREDIT_RESTORE_RETRY_DELAY_MS); for (let i = 1; i <= CREDIT_RESTORE_MAX_ATTEMPTS; i++) { if (await safeKvPut(env, `${PRO_KEY_PREFIX}${apiKey}`, JSON.stringify(record), 31536000)) return true; if (i < CREDIT_RESTORE_MAX_ATTEMPTS) await sleep(d); } return false; }
-function isPaidSession(session) { return session?.status === 'complete' && session?.payment_status === 'paid' && Number(session?.amount_total) > 0; }
+function sessionDiscount(session) { return Number(session?.total_details?.amount_discount ?? 0) || 0; }
+function isFullyDiscountedFreeSession(session) { return (Number(session?.amount_total ?? NaN) === 0) && sessionDiscount(session) > 0; }
+function isPaidSession(session) {
+  const complete = session?.status === 'complete';
+  if (!complete) return false;
+  const status = String(session?.payment_status || '');
+  const amount = Number(session?.amount_total ?? NaN);
+  if (status === 'paid') return (Number.isFinite(amount) && amount > 0) || isFullyDiscountedFreeSession(session);
+  if (status === 'no_payment_required') return isFullyDiscountedFreeSession(session);
+  return false;
+}
 async function buildPaidRecordFromSession(sessionId, env) {
   const session = await stripeSession(sessionId, env);
   if (!isPaidSession(session)) return null;
