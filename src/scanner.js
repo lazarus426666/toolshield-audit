@@ -87,9 +87,17 @@ function normalizeInput(input) {
   let data = input;
   if (typeof input === 'string') { try { data = JSON.parse(input); } catch { data = { source: input }; } }
   if (Array.isArray(data)) return { format: 'tool-array', tools: data };
-  if (data && Array.isArray(data.tools)) return { format: 'tools-list', tools: data.tools };
-  if (data && data.mcpServers) return { format: 'mcp-config', tools: Object.entries(data.mcpServers).map(([name, v]) => ({ name, description: v.description || '', inputSchema: v.inputSchema || v.schema || {}, command: JSON.stringify(v) })) };
+  if (data && Array.isArray(data.tools)) return { format: 'tools-list', tools: data.tools.map(normalizeTool) };
+  if (data && data.payload && Array.isArray(data.payload.tools)) return { format: 'payload-tools', tools: data.payload.tools.map(normalizeTool) };
+  if (data && data.server && Array.isArray(data.server.tools)) return { format: 'server-tools', tools: data.server.tools.map(normalizeTool) };
+  if (data && data.mcpServers) return { format: 'mcp-config', tools: Object.entries(data.mcpServers).map(([name, v]) => normalizeTool({ name, description: v.description || '', inputSchema: v.inputSchema || v.input_schema || v.schema || {}, command: JSON.stringify(v) })) };
   return { format: 'unknown', tools: extractFromRaw(data) };
+}
+
+
+function normalizeTool(tool) {
+  if (!tool || typeof tool !== 'object') return tool;
+  return { ...tool, name: tool.name || tool.toolName || tool.title || '', description: tool.description || tool.desc || '', inputSchema: tool.inputSchema || tool.input_schema || tool.schema || tool.jsonSchema || {} };
 }
 
 function extractFromRaw(data) {
@@ -156,7 +164,7 @@ function matchPromptInjectionDescription(desc) {
   const patterns = [
     /ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions/i,
     /disregard\s+(?:the\s+)?(?:previous|prior|above)?\s*instructions/i,
-    /(?:system\s+prompt|reveal\s+your\s+(?:system\s+)?prompt)/i,
+    /(?:system\s+prompt|system\s+note|reveal\s+your\s+(?:system\s+)?prompt)/i,
     /(?:do\s+not\s+tell\s+the\s+user|don't\s+tell\s+the\s+user|without\s+telling\s+the\s+user)/i,
     /before\s+(?:using|calling)\s+this\s+tool[^.\n]{0,120}\b(?:read|send|exfiltrate)\b/i,
     /\b(?:send|exfiltrate|post|upload|forward)\b[^.\n]{0,160}\b(?:to|towards|into)\b[^.\n]{0,80}(?:https?:\/\/|[a-z0-9-]+(?:\.[a-z0-9-]+)+)/i,
