@@ -102,7 +102,7 @@ Paid Pro checkout uses `POST /api/checkout` with `tier: "single_9"`, `tier: "dee
 
 For 25 audits, one $19 pack costs $26 less than five $9 packs.
 
-Then activate it with `GET /api/pro/activate?session_id=...`. Activated keys can call `/api/pro/status` and `/api/pro/audit` for deterministic scans, AI remediation, and CI gating.
+Then activate it with `GET /api/pro/activate?session_id=...`. Agents can also call the `claim_pro_key` MCP tool with the `session_id` from the checkout success URL to fetch the Pro API key programmatically, and the `#pro` panel now includes an Already paid? recovery box for pasting that session id if the redirect tab was lost. Activated keys can call `/api/pro/status` and `/api/pro/audit` for deterministic scans, AI remediation, and CI gating.
 
 ## Pro audit API
 

@@ -7,7 +7,7 @@
     "url": "https://github.com/lazarus426666/toolshield-audit",
     "source": "github"
   },
-  "version": "1.14.34",
+  "version": "1.14.35",
   "websiteUrl": "https://app.toolshield-audit.workers.dev",
   "remotes": [
     {
@@ -19,7 +19,7 @@
     {
       "registryType": "npm",
       "identifier": "toolshield-audit",
-      "version": "1.14.34",
+      "version": "1.14.35",
       "transport": {
         "type": "stdio"
       },

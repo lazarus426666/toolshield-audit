@@ -1,6 +1,6 @@
 {
   "name": "toolshield-audit",
-  "version": "1.14.34",
+  "version": "1.14.35",
   "description": "Deterministic MCP security scanner with CLI, SARIF, JSON, and stdio MCP server mode.",
   "license": "MIT",
   "type": "module",

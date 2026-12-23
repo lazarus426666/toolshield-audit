@@ -10,7 +10,7 @@ import { auditText, toSarif as toDockerSarif } from '../src/docker-audit.js';
 
 const require = createRequire(import.meta.url);
 const pkg = require('../package.json');
-const VERSION = '1.14.34';
+const VERSION = '1.14.35';
 const PRO_CTA = '[ToolShield] Need a hosted Pro audit or API key? https://app.toolshield-audit.workers.dev/#pro (from $9)';
 const args = process.argv.slice(2);
 if (args[0] === 'scan') args.shift();
