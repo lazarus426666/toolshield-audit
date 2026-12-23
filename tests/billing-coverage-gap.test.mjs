@@ -48,7 +48,9 @@ function mockFetchForCheckoutAndActivation(expected) {
       return new Response(
         JSON.stringify({
           id: expected.sessionId,
+          status: 'complete',
           payment_status: 'paid',
+          amount_total: expected.tier === 'deep_19' ? 1900 : expected.tier === 'bundle_49' ? 4900 : 900,
           metadata: {
             audit_id: expected.auditId,
             tier: expected.tier,
@@ -66,9 +68,9 @@ function mockFetchForCheckoutAndActivation(expected) {
 }
 
 const cases = [
-  ['single_9', 5, 'price_single_9_fake', 'cs_single_9'],
-  ['deep_19', 25, 'price_deep_19_fake', 'cs_deep_19'],
-  ['bundle_49', 100, 'price_bundle_49_fake', 'cs_bundle_49'],
+  ['single_9', 5, 'price_single_9_fake', 'cs_test_single9abcdefghijklmnop'],
+  ['deep_19', 25, 'price_deep_19_fake', 'cs_test_deep19abcdefghijklmnop'],
+  ['bundle_49', 100, 'price_bundle_49_fake', 'cs_test_bundle49abcdefghijklmnop'],
 ];
 
 for (const [tier, credits, priceId, sessionId] of cases) {
