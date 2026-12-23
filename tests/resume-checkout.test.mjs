@@ -35,8 +35,12 @@ test('/api/checkout uses cancelled checkout return URL for cancel_url', async ()
 
 test('rendered home HTML includes pending checkout storage and resume banner', async () => {
   const html = renderHomePage('https://x');
+  assert.match(html, /Your audit is still waiting/);
+  assert.match(html, /Same one-time price/);
+  assert.match(html, /Resume my audit/);
   assert.match(html, /ts_pending_checkout/);
-  assert.match(html, /ts-resume-banner/);
+  assert.match(html, /Already paid\? Paste your checkout session id to recover your key/);
+  assert.match(html, /Started checkout but didn't finish\? We'll show a one-click resume banner automatically\./);
 });
 
 test('resume banner dismiss logic clears pending checkout storage', async () => {
