@@ -5,6 +5,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { handleRequest } from '../src/worker.js';
+import { renderHomePage } from '../src/ui.js';
 
 class KV { constructor(){ this.m=new Map(); } async get(k){ return this.m.get(k) ?? null; } async put(k,v){ this.m.set(k,v); } }
 const makeEnv = () => ({ AUDIT_KV: new KV(), STRIPE_RESTRICTED_KEY: 'rk_test', STRIPE_PRICE_SINGLE_9: 'price_single' });
@@ -40,7 +41,32 @@ test('funnel endpoint auth and success cases', async () => {
   res = await handleRequest(new Request('https://x/api/pro/funnel?key=secret123'), env);
   const data = await res.json();
   assert.equal(res.status, 200);
-  assert.deepEqual(data, { ok: true, counters: { checkout_return: 2, activate_ok: 0, activate_unpaid: 0, recover_ok: 0, recover_unpaid: 0, webhook_activate: 0 } });
+  assert.deepEqual(data, { ok: true, counters: { checkout_return: 2, activate_ok: 0, activate_unpaid: 0, recover_ok: 0, recover_unpaid: 0, webhook_activate: 0, reconcile_activate: 0, credit_restore_failed: 0 }, stats: { homepage_views: 0, report_views: 0, leads: 0, pro_activations: 0, checkout_starts: 0, scans: 0, free_scans: 0 } });
+});
+
+test('funnel endpoint returns stats block and new reconcile counters', async () => {
+  const env = makeEnv();
+  env.FUNNEL_ADMIN_KEY = 'secret123';
+  await env.AUDIT_KV.put('stats:funnel:reconcile_activate', '4');
+  await env.AUDIT_KV.put('stats:funnel:credit_restore_failed', '1');
+  await env.AUDIT_KV.put('stats:homepage_views', '9');
+  await env.AUDIT_KV.put('stats:free_scans', '3');
+  await env.AUDIT_KV.put('stats:scans', '7');
+  const res = await handleRequest(new Request('https://x/api/pro/funnel', { headers: { 'x-funnel-key': 'secret123' } }), env);
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(data.counters.reconcile_activate, 4);
+  assert.equal(data.counters.credit_restore_failed, 1);
+  assert.deepEqual(data.stats, { homepage_views: 9, report_views: 0, leads: 0, pro_activations: 0, checkout_starts: 0, scans: 7, free_scans: 3 });
+});
+
+test('ui pricing handler includes captured email in checkout payload and network error alert', () => {
+  const html = renderHomePage();
+  assert.match(html, /tsGetCapturedEmail/);
+  assert.match(html, /freeScanEmail/);
+  assert.match(html, /ts_free_scan_email/);
+  assert.match(html, /Object\.assign\(\{tier,scan_type:scan_type,target,payload,projectName:target\|\|'ToolShield Audit'\},email\?\{email\}:\{\}\)/);
+  assert.match(html, /alert\('Error: '\+/);
 });
 
 test('CLI tailored CTA line present for human findings, absent for zero findings and json', () => {

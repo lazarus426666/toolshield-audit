@@ -55,7 +55,7 @@ const MODE_CONFIG = {
       {
         name: 'get_pro_checkout_link',
         description: 'Paid step: call only if the user asks for a deep audit or Pro key. single_9=$9/5 deep audits, deep_19=$19, bundle_49=$49; no subscription or auto-renew. Returns a Stripe Checkout URL the user must open in a browser to pay.',
-        inputSchema: { type: 'object', properties: { tier: { type: 'string', enum: ['single_9','deep_19','bundle_49'] } } },
+        inputSchema: { type: 'object', properties: { tier: { type: 'string', enum: ['single_9','deep_19','bundle_49'] }, email: { type: 'string' } } },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: true }
       },
       {
@@ -430,14 +430,15 @@ function scheduleKvIncrement(env, ctx, key) {
   return promise;
 }
 
-export async function createStripeCheckout({ tier = 'single_9', env = {}, ctx, telemetryKey = 'checkout_starts' } = {}) {
+export async function createStripeCheckout({ tier = 'single_9', email = '', env = {}, ctx, telemetryKey = 'checkout_starts' } = {}) {
   const cfg = PRICE_MAP[tier];
   if (!cfg) return { ok: false, error: 'Invalid tier. Use single_9, deep_19, or bundle_49.' };
   const restricted = env.STRIPE_RESTRICTED_KEY || env.STRIPE_SECRET_KEY;
   if (!restricted) return { ok: false, error: 'Stripe key is unconfigured in this environment.' };
   const priceId = checkoutPriceId(env, tier);
   if (!priceId) return { ok: false, error: `Stripe price ID is unconfigured for tier ${tier}.` };
-  const body = new URLSearchParams({ 'mode': 'payment', 'success_url': `${APP_URL}/?pro_session={CHECKOUT_SESSION_ID}#pro`, 'cancel_url': `${APP_URL}/#pro`, 'line_items[0][price]': priceId, 'line_items[0][quantity]': '1', 'metadata[tier]': tier, 'metadata[credits]': String(cfg.credits), 'metadata[mode]': 'deep_report', 'metadata[scan_type]': 'mcp', 'metadata[project_name]': 'ToolShield Audit' });
+  const cleanEmail = typeof email === 'string' ? email.trim() : '';
+  const body = new URLSearchParams({ 'mode': 'payment', 'success_url': `${APP_URL}/?pro_session={CHECKOUT_SESSION_ID}#pro`, 'cancel_url': `${APP_URL}/#pro`, 'line_items[0][price]': priceId, 'line_items[0][quantity]': '1', 'metadata[tier]': tier, 'metadata[credits]': String(cfg.credits), 'metadata[mode]': 'deep_report', 'metadata[scan_type]': 'mcp', 'metadata[project_name]': 'ToolShield Audit', ...(cleanEmail ? { customer_email: cleanEmail } : {}) });
   const res = await fetch('https://api.stripe.com/v1/checkout/sessions', { method: 'POST', headers: { authorization: `Bearer ${restricted}`, 'content-type': 'application/x-www-form-urlencoded' }, body });
   const json = await res.json();
   if (!res.ok) return { ok: false, error: json?.error?.message || 'Stripe checkout failed.' };
