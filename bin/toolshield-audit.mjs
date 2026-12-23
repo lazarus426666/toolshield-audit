@@ -10,16 +10,17 @@ import { auditText, toSarif as toDockerSarif } from '../src/docker-audit.js';
 
 const require = createRequire(import.meta.url);
 const pkg = require('../package.json');
-const VERSION = '1.14.32';
-const PRO_FOOTER = 'Pro: CI gating + SARIF + 5 deep audits for $9 -> https://app.toolshield-audit.workers.dev/#pro';
+const VERSION = '1.14.33';
+const PRO_CTA = '[ToolShield] Need a hosted Pro audit or API key? https://app.toolshield-audit.workers.dev/#pro (from $9)';
 const args = process.argv.slice(2);
+if (args[0] === 'scan') args.shift();
 
 if (args.includes('--help') || args.includes('-h') || !args.length) usage(0);
 if (args.includes('--mcp')) { await runMcp(); process.exit(0); }
 if (args[0]?.startsWith('--')) usage(0);
 
 const inputPath = args[0];
-const format = normalizeFormat(valueOf('--format') || 'markdown');
+const format = normalizeFormat(valueOf('--format') || 'text');
 const failOn = (valueOf('--fail-on') || 'medium').toLowerCase();
 const scanType = normalizeScanType(valueOf('--scan-type') || 'auto');
 const sarifFile = valueOf('--sarif-file');
@@ -43,11 +44,7 @@ const output = format === 'sarif'
     ? JSON.stringify(report, null, 2)
     : toHuman(resolvedScanType, report);
 process.stdout.write(`${output}\n`);
-if (format === 'json') {
-  process.stderr.write(`${PRO_FOOTER}\n`);
-} else if (!['sarif'].includes(format)) {
-  process.stdout.write(`${PRO_FOOTER}\n`);
-}
+if (format === 'human' || format === 'text') process.stderr.write(`${PRO_CTA}\n`);
 process.exit(shouldExitNonZero(report, format, failOn) ? 2 : 0);
 
 function normalizeFormat(value) {
@@ -158,5 +155,7 @@ function thresholdTriggered(report, threshold) {
 function shouldExitNonZero(report, formatValue, threshold) { return !['json', 'sarif'].includes(formatValue) && thresholdTriggered(report, threshold); }
 function usage(code) {
   console.log('Usage: node bin/toolshield-audit.mjs <file> --format json|sarif|markdown [--scan-type auto|mcp|rules|actions|dockerfile] [--sarif-file path] [--fail-on low|medium|high|critical] [--mcp]');
+  console.log('Pro (hosted audit + API key, from $9): https://app.toolshield-audit.workers.dev/#pro');
+  console.log('Docs: https://github.com/lazarus426666/toolshield-audit#readme');
   process.exit(code);
 }
