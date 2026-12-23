@@ -125,6 +125,17 @@ test('checkout captures lead once and does not double-bump stats:leads', async (
   assert.equal(await envObj.AUDIT_KV.get('stats:leads'), '1');
 });
 
+
+test('/api/free-scan returns report identifiers and keeps email optional server-side', async () => {
+  const res = await handleRequest(new Request('https://x/api/free-scan', { method: 'POST', body: JSON.stringify({ payload: '{"tools":[]}', email: '' }) }), env());
+  const data = await res.json();
+  assert.equal(res.status, 200);
+  assert.equal(data.ok, true);
+  assert.ok(data.report_id);
+  assert.ok(data.report_url);
+  assert.ok(data.share_url);
+});
+
 test('free scan success branch persists captured email to both localStorage keys in source', () => {
   const uiSource = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'ui.js'), 'utf8');
   assert.match(uiSource, /localStorage\.setItem\("freeScanEmail",capturedEmail\)/);
