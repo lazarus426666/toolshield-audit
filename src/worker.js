@@ -20,9 +20,10 @@ const INDEXNOW_KEY = 'b3d8dee591d25fe49fc0a64c3b1225d9';
 const PRO_KEY_PREFIX = 'pro_key:';
 
 const STATELESS_KEY_PREFIX = 'ts_live_s1';
-function bytesToBase64Url(bytes) { return Buffer.from(bytes).toString('base64url'); }
-function textToBase64Url(text) { return Buffer.from(String(text)).toString('base64url'); }
-function base64UrlToText(text) { return Buffer.from(String(text), 'base64url').toString('utf8'); }
+function b64uEncode(bytes) { const u = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes); let s = ''; for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function bytesToBase64Url(bytes) { return b64uEncode(bytes); }
+function textToBase64Url(text) { return b64uEncode(new TextEncoder().encode(String(text))); }
+function base64UrlToText(text) { const s = String(text).replace(/-/g, '+').replace(/_/g, '/'); const pad = s + '='.repeat((4 - (s.length % 4)) % 4); const bin = atob(pad); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new TextDecoder().decode(u); }
 async function importHmacKey(secret) { return crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); }
 function statelessSigningSecret(env = {}) { return String(env.TOOLSHIELD_STATELESS_KEY_SECRET || env.STRIPE_RESTRICTED_KEY || env.STRIPE_SECRET_KEY || ''); }
 async function signStatelessPayload(payload, env = {}) { const secret = statelessSigningSecret(env); if (!secret) return ''; const key = await importHmacKey(secret); const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payload)); return bytesToBase64Url(new Uint8Array(sig)); }
