@@ -80,3 +80,19 @@ test('GET / increments stats:homepage_views when ctx.waitUntil is provided', asy
   await Promise.all(pending);
   assert.equal(await env.AUDIT_KV.get('stats:homepage_views'), '1');
 });
+
+
+test('free scan email input is required', async () => {
+  const env = makeEnv();
+  const res = await handleRequest(new Request('https://x/'), env);
+  const html = await res.text();
+  assert.match(html, /<input[^>]*id="free-scan-email"[^>]*required\b/);
+});
+
+test('free scan email label no longer says optional', async () => {
+  const env = makeEnv();
+  const res = await handleRequest(new Request('https://x/'), env);
+  const html = await res.text();
+  assert.match(html, /<label[^>]*for="free-scan-email"[^>]*>Work email \(we send your report link here\)<\/label>/);
+  assert.doesNotMatch(html, /<label[^>]*for="free-scan-email"[^>]*>[^<]*\(optional\)/i);
+});
