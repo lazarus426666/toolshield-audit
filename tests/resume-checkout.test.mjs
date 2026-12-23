@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handleRequest } from '../src/worker.js';
-import { renderDemoPage } from '../src/ui.js';
+import { renderDemoPage, renderHomePage } from '../src/ui.js';
 
 class KV {
   constructor() { this.m = new Map(); }
@@ -42,4 +42,13 @@ test('rendered checkout HTML includes pending checkout storage and resume banner
 test('resume banner dismiss logic clears pending checkout storage', async () => {
   const html = renderDemoPage();
   assert.match(html, /removeItem\('ts_pending_checkout'\)/);
+});
+
+
+test('homepage output includes resume banner wiring and single checkout handler', async () => {
+  const html = renderHomePage('https://x');
+  assert.match(html, /ts_pending_checkout/);
+  assert.match(html, /ts-resume-banner/);
+  assert.match(html, /localStorage\.setItem\('ts_pending_checkout'/);
+  assert.equal((html.match(/document\.querySelectorAll\('\.checkout-btn'\)\.forEach/g) || []).length, 1);
 });
