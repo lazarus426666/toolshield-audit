@@ -298,3 +298,36 @@ test('src/ui.js includes automatic activation error UI with retry and support co
   assert.match(ui, /role','alert'|role","alert"/);
   assert.match(ui, /activateProSession\(session\)/);
 });
+
+
+test('free scan returns report_url/share_url and stores report payload', async () => {
+  const envObj = env();
+  const res = await handleRequest(new Request('https://x/api/free-scan', { method: 'POST', body: JSON.stringify({ payload: '{\"tools\":[]}', email: 'Lead@Example.com' }) }), envObj);
+  const data = await res.json();
+  assert.equal(res.status, 200);
+  assert.match(String(data.report_id || ''), /^free_/);
+  assert.equal(data.report_url, `/report?report_id=${data.report_id}`);
+  assert.equal(data.share_url, `https://app.toolshield-audit.workers.dev${data.report_url}`);
+  const stored = JSON.parse(await envObj.AUDIT_KV.get(`report:${data.report_id}`));
+  assert.equal(stored.source, 'free_scan');
+  assert.ok(stored.report);
+  assert.ok(typeof stored.markdown === 'string');
+  assert.ok(stored.sarif && typeof stored.sarif === 'object');
+});
+
+test('/api/checkout passes normalized customer_email and lead metadata to Stripe', async () => {
+  const envObj = env();
+  let body = '';
+  globalThis.fetch = async (url, init = {}) => {
+    if (String(url) === 'https://api.stripe.com/v1/checkout/sessions') {
+      body = String(init.body);
+      return new Response(JSON.stringify({ id: 'cs_emailmeta', url: 'https://stripe.test/emailmeta' }), { headers: { 'content-type': 'application/json' } });
+    }
+    throw new Error(`unexpected fetch ${url}`);
+  };
+  const res = await handleRequest(new Request('https://x/api/checkout', { method: 'POST', body: JSON.stringify({ tier: 'single_9', payload: '{\"tools\":[]}', email: ' Buyer@Example.com ' }) }), envObj);
+  assert.equal(res.status, 200);
+  assert.match(body, /customer_email=buyer%40example.com/);
+  assert.match(body, /metadata%5Blead%5D=lead%3Abuyer%40example.com/);
+  assert.match(body, /client_reference_id=audit_/);
+});
