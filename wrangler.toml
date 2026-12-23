@@ -13,3 +13,6 @@ STRIPE_PRICE_BUNDLE_49 = "price_1UmqA5RGqcS2hSAMKi6WYZlI"
 [[kv_namespaces]]
 binding = "AUDIT_KV"
 id = "d2c5afc17afc4b459564242fc02005fc"
+
+[triggers]
+crons = ["*/10 * * * *"]
