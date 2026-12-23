@@ -199,10 +199,11 @@ test('GET /audit owner repo renders badge preview workflow snippet and $9 checko
   const res = await handleRequest(new Request('https://x/audit/modelcontextprotocol/servers'), env());
   const html = await res.text();
   assert.equal(res.status, 200);
-  assert.match(html, /badge/i);
-  assert.match(html, /GitHub Actions/i);
-  assert.match(html, /\$9/);
-  assert.match(html, /target/);
+  assert.match(html, /ToolShield Audit report for modelcontextprotocol\/servers/);
+  assert.match(html, /\/badge\/repo\/modelcontextprotocol\/servers\.svg/);
+  assert.match(html, /<form method="post" action="\/api\/scan-repo">/);
+  assert.match(html, /href="\/sample-report"/);
+  assert.match(html, /href="\/#pro"/);
 });
 
 

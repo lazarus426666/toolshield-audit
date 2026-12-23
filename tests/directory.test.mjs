@@ -33,7 +33,8 @@ test('precomputed audit and badge resolve without live scan', async () => {
   let html = await res.text();
   assert.equal(res.status, 200);
   assert.match(html, new RegExp(sample.repoSlug));
-  assert.match(html, /Automated static security snapshot/);
+  assert.match(html, /ToolShield Audit report for/);
+  assert.match(html, /<form method="post" action="\/api\/scan-repo">/);
   res = await handleRequest(req(`/badge/repo/${sample.owner}/${sample.repo}.svg`), env());
   const svg = await res.text();
   assert.equal(res.status, 200);
