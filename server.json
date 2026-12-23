@@ -7,7 +7,7 @@
     "url": "https://github.com/lazarus426666/toolshield-audit",
     "source": "github"
   },
-  "version": "1.14.30",
+  "version": "1.14.32",
   "websiteUrl": "https://app.toolshield-audit.workers.dev",
   "remotes": [
     {
@@ -19,10 +19,17 @@
     {
       "registryType": "npm",
       "identifier": "toolshield-audit",
-      "version": "1.14.30",
+      "version": "1.14.32",
       "transport": {
         "type": "stdio"
       },
+      "runtimeHint": "npx",
+      "runtimeArguments": [
+        {
+          "type": "positional",
+          "value": "-y"
+        }
+      ],
       "packageArguments": [
         {
           "type": "positional",
