@@ -34,3 +34,19 @@ test('report CTA escapes top finding title', () => {
   assert.doesNotMatch(html, /Fix &quot;<script>/);
   assert.doesNotMatch(html, /<script>alert\(1\)<\/script>/);
 });
+
+
+test('report page includes share metadata and copy shareable link controls', () => {
+  const html = renderReportPage({ findings: [] }, '', '', { reportId: 'rep_123', origin: 'https://app.toolshield-audit.workers.dev' });
+  assert.match(html, /<meta property="og:title" content="ToolShield Audit Report">/);
+  assert.match(html, /<meta property="og:url" content="https:\/\/app\.toolshield-audit\.workers\.dev\/report\?report_id=rep_123">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/app\.toolshield-audit\.workers\.dev\/report\?report_id=rep_123">/);
+  assert.match(html, /Copy shareable link/);
+  assert.match(html, /navigator\.clipboard\.writeText\(href\)/);
+});
+
+test('report page escapes canonical metadata values', () => {
+  const html = renderReportPage({ findings: [] }, '', '', { url: 'https://app.toolshield-audit.workers.dev/report?report_id=x"<tag>' });
+  assert.match(html, /<meta property="og:url" content="https:\/\/app\.toolshield-audit\.workers\.dev\/report\?report_id=x&quot;&lt;tag&gt;">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/app\.toolshield-audit\.workers\.dev\/report\?report_id=x&quot;&lt;tag&gt;">/);
+});

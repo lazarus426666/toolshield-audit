@@ -48,3 +48,13 @@ test('/sitemap.xml includes every directory audit URL', async () => {
   assert.match(xml, /\/directory/);
   for (const audit of DIRECTORY_AUDITS.slice(0, 10)) assert.match(xml, new RegExp(`/audit/${audit.owner}/${audit.repo}`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
 });
+
+
+test('/audit page includes canonical and share metadata', async () => {
+  const sample = DIRECTORY_AUDITS[0];
+  const res = await handleRequest(req(`/audit/${sample.owner}/${sample.repo}`), env());
+  const html = await res.text();
+  assert.match(html, new RegExp(`<meta property="og:title" content="ToolShield Audit Report for ${sample.owner}\/${sample.repo}">`));
+  assert.match(html, new RegExp(`<meta property="og:url" content="https:\/\/x\/audit\/${sample.owner}\/${sample.repo}">`));
+  assert.match(html, new RegExp(`<link rel="canonical" href="https:\/\/x\/audit\/${sample.owner}\/${sample.repo}">`));
+});
