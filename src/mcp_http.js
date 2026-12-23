@@ -392,7 +392,9 @@ function validateProAuditPayload(scanType, payload, target) {
   const normalizedScan = normalizeProMode(scanType, { content: payload, filename: target, manifest: scanType === 'mcp' ? {} : null });
   if (normalizedScan === 'mcp') {
     const scanResult = scanInput(payload || '');
-    if (!scanResult?.scannedToolsCount) return { ok: false, error: 'No tools found in payload. Provide a non-empty tools array.' };
+    if (!scanResult?.scannedToolsCount) {
+      return { ok: true, mode: normalizedScan, scanResult };
+    }
     return { ok: true, mode: normalizedScan, scanResult };
   }
   const scanResult = normalizedScan === 'rules' ? scanRulesContent(payload || '', target || '.cursorrules') : normalizedScan === 'actions' ? scanWorkflowContent(payload || '', target || '.github/workflows/workflow.yml') : auditText(payload || '', target || 'Dockerfile');
@@ -429,7 +431,7 @@ export async function runLiveProDeepAudit({ apiKey, scanType, payload, target, e
   const credits = toNumber(row.credits_remaining ?? row.credits ?? 0, 0);
   if (credits <= 0) return { ok: false, error: 'No credits remaining.' };
   const validation = validateProAuditPayload(scanType, payload, target);
-  if (!validation.ok) return { ok: false, error: validation.error };
+  if (!validation.ok) return { ok: false, error: validation.error, invalid: true };
   const normalizedScan = validation.mode;
   const scanResult = validation.scanResult;
   const aiResult = await azureChat(`You are ToolShield Audit. Return concise executive remediation plus patch plan for ${target || 'unnamed'}. Static findings JSON:
@@ -539,7 +541,7 @@ export async function handleMcpRequest(request, env = {}, mode = 'all', ctx) {
       result = { ok: true, tool: name, message, ...checkout };
     } else {
       const live = await runLiveProDeepAudit({ apiKey, scanType: args.scan_type, payload: args.payload, target: args.target, env, ctx });
-      if (!live.ok) return jsonRpcError(id, -32001, live.error || 'Pro Deep Audit failed', protocolVersion, 401);
+      if (!live.ok) return jsonRpcError(id, live.invalid ? -32602 : -32001, live.error || 'Pro Deep Audit failed', protocolVersion, live.invalid ? 400 : 401);
       result = directSessionFlow ? { ok: true, ...live, api_key: apiKey } : { ok: true, tool: name, ...live, api_key: apiKey };
     }
   }
