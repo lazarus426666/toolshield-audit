@@ -388,6 +388,17 @@ function buildRemediationPack({ scanResult, target, scanType, aiRemediation }) {
   };
 }
 
+function validateProAuditPayload(scanType, payload, target) {
+  const normalizedScan = normalizeProMode(scanType, { content: payload, filename: target, manifest: scanType === 'mcp' ? {} : null });
+  if (normalizedScan === 'mcp') {
+    const scanResult = scanInput(payload || '');
+    if (!scanResult?.scannedToolsCount) return { ok: false, error: 'No tools found in payload. Provide a non-empty tools array.' };
+    return { ok: true, mode: normalizedScan, scanResult };
+  }
+  const scanResult = normalizedScan === 'rules' ? scanRulesContent(payload || '', target || '.cursorrules') : normalizedScan === 'actions' ? scanWorkflowContent(payload || '', target || '.github/workflows/workflow.yml') : auditText(payload || '', target || 'Dockerfile');
+  return { ok: true, mode: normalizedScan, scanResult };
+}
+
 function scheduleKvIncrement(env, ctx, key) {
   const promise = incrementKv(env, key);
   if (ctx?.waitUntil) ctx.waitUntil(promise);
@@ -417,8 +428,10 @@ export async function runLiveProDeepAudit({ apiKey, scanType, payload, target, e
   if (!row) return { ok: false, error: 'Invalid API key.' };
   const credits = toNumber(row.credits_remaining ?? row.credits ?? 0, 0);
   if (credits <= 0) return { ok: false, error: 'No credits remaining.' };
-  const normalizedScan = normalizeProMode(scanType, { content: payload, filename: target, manifest: scanType === 'mcp' ? {} : null });
-  const scanResult = normalizedScan === 'rules' ? scanRulesContent(payload || '', target || '.cursorrules') : normalizedScan === 'actions' ? scanWorkflowContent(payload || '', target || '.github/workflows/workflow.yml') : normalizedScan === 'docker' ? auditText(payload || '', target || 'Dockerfile') : scanInput(payload || '');
+  const validation = validateProAuditPayload(scanType, payload, target);
+  if (!validation.ok) return { ok: false, error: validation.error };
+  const normalizedScan = validation.mode;
+  const scanResult = validation.scanResult;
   const aiResult = await azureChat(`You are ToolShield Audit. Return concise executive remediation plus patch plan for ${target || 'unnamed'}. Static findings JSON:
 ${JSON.stringify(scanResult)}`, env);
   const creditsRemaining = credits - 1;
