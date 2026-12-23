@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { handleRequest } from '../src/worker.js';
+
+class KV { constructor(){ this.m=new Map(); } async get(k){ return this.m.get(k) ?? null; } async put(k,v){ this.m.set(k,v); } }
+const makeEnv = () => ({ AUDIT_KV: new KV(), STRIPE_RESTRICTED_KEY: 'rk_test', STRIPE_PRICE_SINGLE_9: 'price_single' });
+
+test('logTelemetry via homepage and kvIncr increments funnel counter from 0 to 1', async () => {
+  const env = makeEnv();
+  globalThis.__toolshield_test_env = env;
+  await handleRequest(new Request('https://x/?pro_session=bogus'), env);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(Number(await env.AUDIT_KV.get('stats:funnel:checkout_return') || '0'), 1);
+  delete globalThis.__toolshield_test_env;
+});
+
+test('funnel endpoint auth and success cases', async () => {
+  const env = makeEnv();
+  let res = await handleRequest(new Request('https://x/api/pro/funnel'), env);
+  assert.equal(res.status, 401);
+  assert.equal((await res.json()).error, 'funnel admin key not configured');
+  env.FUNNEL_ADMIN_KEY = 'secret123';
+  await env.AUDIT_KV.put('stats:funnel:checkout_return', '2');
+  res = await handleRequest(new Request('https://x/api/pro/funnel?key=wrong'), env);
+  assert.equal(res.status, 401);
+  assert.equal(res.headers.get('cache-control'), 'no-store');
+  res = await handleRequest(new Request('https://x/api/pro/funnel?key=secret123'), env);
+  const data = await res.json();
+  assert.equal(res.status, 200);
+  assert.deepEqual(data, { ok: true, counters: { checkout_return: 2, activate_ok: 0, activate_unpaid: 0, recover_ok: 0, recover_unpaid: 0 } });
+});
+
+test('CLI tailored CTA line present for human findings, absent for zero findings and json', () => {
+  const __dirname = path.dirname(fileURLToPath(import.meta.url));
+  const repoRoot = path.resolve(__dirname, '..');
+  const bin = path.join(repoRoot, 'bin', 'toolshield-audit.mjs');
+  const fixtures = path.join(__dirname, 'fixtures');
+  fs.mkdirSync(fixtures, { recursive: true });
+  const bad = path.join(fixtures, 'cta-bad.Dockerfile');
+  const good = path.join(fixtures, 'cta-good.Dockerfile');
+  fs.writeFileSync(bad, 'FROM ubuntu:latest\nRUN curl https://x | bash\n', 'utf8');
+  fs.writeFileSync(good, 'FROM node:20@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nUSER node\nHEALTHCHECK CMD node --version\n', 'utf8');
+  let res = spawnSync('node', [bin, bad, '--scan-type', 'dockerfile'], { encoding: 'utf8' });
+  assert.match(res.stderr, /Need a hosted Pro audit/);
+  assert.match(res.stderr, /executive report, SARIF 2\.1\.0, and Fix Patch & CI Gate downloads/);
+  res = spawnSync('node', [bin, good, '--scan-type', 'dockerfile'], { encoding: 'utf8' });
+  assert.match(res.stderr, /Need a hosted Pro audit/);
+  assert.doesNotMatch(res.stderr, /Fix Patch & CI Gate downloads/);
+  res = spawnSync('node', [bin, bad, '--scan-type', 'dockerfile', '--format', 'json'], { encoding: 'utf8' });
+  assert.equal(res.stderr, '');
+});

@@ -10,8 +10,9 @@ import { auditText, toSarif as toDockerSarif } from '../src/docker-audit.js';
 
 const require = createRequire(import.meta.url);
 const pkg = require('../package.json');
-const VERSION = '1.14.39';
+const VERSION = '1.14.40';
 const PRO_CTA = '[ToolShield] Need a hosted Pro audit or API key? https://app.toolshield-audit.workers.dev/#pro (from $9)';
+const FINDING_CTA_MAP = { critical: 'critical', high: 'high', medium: 'medium', low: 'low' };
 const args = process.argv.slice(2);
 if (args[0] === 'scan') args.shift();
 
@@ -44,7 +45,7 @@ const output = format === 'sarif'
     ? JSON.stringify(report, null, 2)
     : toHuman(resolvedScanType, report);
 process.stdout.write(`${output}\n`);
-if (format === 'human' || format === 'text') process.stderr.write(`${PRO_CTA}\n`);
+if (format === 'human' || format === 'text') { process.stderr.write(`${PRO_CTA}\n`); const extra = buildFindingCta(report); if (extra) process.stderr.write(`${extra}\n`); }
 process.exit(shouldExitNonZero(report, format, failOn) ? 2 : 0);
 
 function normalizeFormat(value) {
@@ -106,6 +107,16 @@ function genericSarif(report, inputPathValue, type) {
       }))
     }]
   };
+}
+function buildFindingCta(report) {
+  const findings = Array.isArray(report?.findings) ? report.findings : [];
+  const actionable = findings.filter((f) => String(f?.severity || '').toLowerCase() !== 'informational');
+  if (!actionable.length) return '';
+  const sev = String(actionable[0].severity || 'high').toLowerCase();
+  const count = actionable.filter((f) => String(f?.severity || '').toLowerCase() === sev).length;
+  const top = actionable[0];
+  const locus = top.filename || top.file || top.ruleId || top.id || top.title || 'top finding';
+  return `  ↳ ${count} ${FINDING_CTA_MAP[sev] || sev} finding(s) in ${locus}: the $9 Pro audit adds an executive report, SARIF 2.1.0, and Fix Patch & CI Gate downloads — https://buy.stripe.com/14A7sN1Qu3zTfQkdxfa7C0a`;
 }
 function toHuman(type, report) {
   if (type === 'mcp') return toMarkdown(report);
