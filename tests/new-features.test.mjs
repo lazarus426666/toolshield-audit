@@ -342,3 +342,12 @@ test('/api/checkout passes normalized customer_email and lead metadata to Stripe
   assert.match(body, /metadata%5Blead%5D=lead%3Abuyer%40example.com/);
   assert.match(body, /client_reference_id=audit_/);
 });
+
+test('ui.js free-scan success renders the shareable report link with a Copy link button', () => {
+  const ui = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'ui.js'), 'utf8');
+  assert.match(ui, /share_url/, 'ui.js must read share_url from the free-scan response');
+  assert.match(ui, /report_url/, 'ui.js must read report_url from the free-scan response');
+  assert.match(ui, /Copy link/, 'ui.js must render a Copy link button');
+  assert.match(ui, /navigator\.clipboard/, 'Copy link must use the clipboard API with a fallback');
+  assert.match(ui, /rel='noopener'|rel="noopener"/, 'report link must set rel=noopener');
+});
