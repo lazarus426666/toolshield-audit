@@ -216,10 +216,10 @@ test('/api/pro/activate rejects no_payment_required and unpaid complete sessions
   };
   const zeroRes = await handleRequest(new Request('https://x/api/pro/activate?session_id=cs_test_freecompleteabcdefghijkl'), envObj);
   assert.equal(zeroRes.status, 402);
-  assert.deepEqual(await zeroRes.json(), { ok: false, error: 'Checkout session is not paid' });
+  assert.deepEqual(await zeroRes.json(), { ok: false, error: 'Payment not completed — this was not a paid purchase.' });
   const badRes = await handleRequest(new Request('https://x/api/pro/activate?session_id=cs_test_unpaidcompleteabcdefgh'), envObj);
   assert.equal(badRes.status, 402);
-  assert.deepEqual(await badRes.json(), { ok: false, error: 'Checkout session is not paid' });
+  assert.deepEqual(await badRes.json(), { ok: false, error: 'Payment not completed — this was not a paid purchase.' });
 });
 
 test('/api/pro/activate defaults unknown or missing tier credits to 5 and keeps bundle_49 at 100', async () => {

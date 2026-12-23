@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { renderHomePage } from '../src/ui.js';
+import { handleRequest } from '../src/worker.js';
+
+class KV {
+  constructor() { this.m = new Map(); }
+  async get(k) { return this.m.get(k) ?? null; }
+  async put(k, v) { this.m.set(k, v); }
+}
+
+function makeEnv(overrides = {}) {
+  return {
+    AUDIT_KV: new KV(),
+    STRIPE_RESTRICTED_KEY: 'rk_test',
+    STRIPE_PRICE_SINGLE_9: 'price_single',
+    STRIPE_PRICE_DEEP_19: 'price_deep',
+    STRIPE_PRICE_BUNDLE_49: 'price_bundle',
+    ...overrides,
+  };
+}
+
+test('hero paid $9 CTA appears before the free scan link', () => {
+  const html = renderHomePage('https://example.com');
+  const paidIndex = html.indexOf('href="#pro" aria-label="Scan my repo — $9 full security report"');
+  const freeIndex = html.indexOf('href="#free-scan"');
+  assert.ok(paidIndex >= 0);
+  assert.ok(freeIndex >= 0);
+  assert.ok(paidIndex < freeIndex);
+});
+
+test('hero $9 CTA is first element inside actions and uses cta class', () => {
+  const html = renderHomePage('https://example.com');
+  const match = html.match(/<div class="actions">([\s\S]*?)<\/div><ul>/);
+  assert.ok(match);
+  assert.match(match[1], /^<a class="cta" href="#pro" aria-label="Scan my repo — \$9 full security report">Scan my repo — \$9<\/a>/);
+});
+
+test('allow_promotion_codes is gated by env.ALLOW_PROMOTION_CODES', async () => {
+  const calls = [];
+  globalThis.fetch = async (url, init = {}) => {
+    if (String(url) === 'https://api.stripe.com/v1/checkout/sessions') {
+      calls.push(String(init.body));
+      return new Response(JSON.stringify({ id: 'cs_test_gate', url: 'https://stripe.test/checkout' }), { headers: { 'content-type': 'application/json' } });
+    }
+    throw new Error(`Unexpected fetch ${url}`);
+  };
+  let res = await handleRequest(new Request('https://x/api/checkout', { method: 'POST', body: JSON.stringify({ tier: 'single_9' }) }), makeEnv());
+  assert.equal(res.status, 200);
+  assert.doesNotMatch(calls[0], /allow_promotion_codes/);
+  res = await handleRequest(new Request('https://x/api/checkout', { method: 'POST', body: JSON.stringify({ tier: 'single_9' }) }), makeEnv({ ALLOW_PROMOTION_CODES: 'true' }));
+  assert.equal(res.status, 200);
+  assert.match(calls[1], /allow_promotion_codes=true/);
+});
+
+test('free scan section renders after the pro section', () => {
+  const html = renderHomePage('https://example.com');
+  assert.ok(html.indexOf('<section id="pro" class="panel">') < html.indexOf('<section id="free-scan" class="panel">'));
+});
+
+test('unpaid pro_session shows honest unpaid message and not activation copy', async () => {
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('https://api.stripe.com/v1/checkout/sessions/cs_test_abcdefghijklmnopqrstuvwx')) {
+      return new Response(JSON.stringify({ id: 'cs_test_abcdefghijklmnopqrstuvwx', status: 'complete', payment_status: 'unpaid', amount_total: 0, metadata: { tier: 'single_9' } }), { headers: { 'content-type': 'application/json' } });
+    }
+    throw new Error(`Unexpected fetch ${url}`);
+  };
+  const res = await handleRequest(new Request('https://x/api/pro/activate?session_id=cs_test_abcdefghijklmnopqrstuvwx'), makeEnv());
+  const data = await res.json();
+  assert.equal(res.status, 402);
+  assert.match(data.error, /Payment not completed — this was not a paid purchase\./);
+  const html = renderHomePage('https://example.com');
+  assert.match(html, /Payment not completed — this was not a paid purchase\./);
+  assert.doesNotMatch(html, /<strong>Pro activated\.<\/strong>/);
+});
+
+test('pro key is returned only for paid session', async () => {
+  globalThis.fetch = async (url) => {
+    const s = String(url);
+    if (s.includes('cs_test_paidabcdefghijklmnopqrst')) {
+      return new Response(JSON.stringify({ id: 'cs_test_paidabcdefghijklmnopqrst', status: 'complete', payment_status: 'paid', amount_total: 900, metadata: { tier: 'single_9', credits: '5' } }), { headers: { 'content-type': 'application/json' } });
+    }
+    if (s.includes('cs_test_abcdefghijklmnopqrstuvwxonly')) {
+      return new Response(JSON.stringify({ id: 'cs_test_abcdefghijklmnopqrstuvwxonly', status: 'complete', payment_status: 'unpaid', amount_total: 0, metadata: { tier: 'single_9', credits: '5' } }), { headers: { 'content-type': 'application/json' } });
+    }
+    throw new Error(`Unexpected fetch ${s}`);
+  };
+  const paid = await handleRequest(new Request('https://x/api/pro/activate?session_id=cs_test_paidabcdefghijklmnopqrst'), makeEnv());
+  const paidData = await paid.json();
+  assert.equal(paid.status, 200);
+  assert.ok(paidData.api_key);
+  const unpaid = await handleRequest(new Request('https://x/api/pro/activate?session_id=cs_test_abcdefghijklmnopqrstuvwxonly'), makeEnv());
+  const unpaidData = await unpaid.json();
+  assert.equal(unpaid.status, 402);
+  assert.equal(unpaidData.api_key, undefined);
+});

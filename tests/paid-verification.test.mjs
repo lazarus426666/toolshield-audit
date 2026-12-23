@@ -108,7 +108,7 @@ test('(f) /api/pro/activate returns HTTP 402 for a $0 session', async () => {
   try {
     const res = await handleRequest(new Request(`https://x/api/pro/activate?session_id=${session.id}`), env);
     assert.equal(res.status, 402);
-    assert.deepEqual(await res.json(), { ok: false, error: 'Checkout session is not paid' });
+    assert.deepEqual(await res.json(), { ok: false, error: 'Payment not completed — this was not a paid purchase.' });
     assert.equal([...env.AUDIT_KV.m.keys()].filter((key) => key.startsWith('pro_key:')).length, 0);
   } finally { mock.restore(); }
 });
