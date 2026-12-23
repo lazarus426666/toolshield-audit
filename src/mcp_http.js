@@ -277,6 +277,7 @@ function mergeReports(repo, fetched) {
 
 async function kvPut(env, key, value, ttl) { if (env.AUDIT_KV?.put) await env.AUDIT_KV.put(key, value, ttl ? { expirationTtl: ttl } : undefined); }
 async function safeKvPut(env, key, value, ttl) { try { await kvPut(env, key, value, ttl); return true; } catch { return false; } }
+async function kvIncr(env, key, by = 1) { try { const cur = Number(await env?.AUDIT_KV?.get?.(key) || '0'); const next = (Number.isFinite(cur) ? cur : 0) + by; await kvPut(env, key, String(next)); return next; } catch { return null; } }
 function logTelemetry(metric, extra = {}) { console.log(JSON.stringify({ event: 'telemetry', metric, ts: Date.now(), ...extra })); }
 async function incrementKv(env, key, extra = {}) { logTelemetry(key.replace(/^stats:/, ''), extra); return false; }
 
@@ -320,7 +321,20 @@ async function mintStatelessProKey(record, env = {}) { const payload = textToBas
 async function verifyStatelessProKey(token, env = {}) { const parts = String(token || '').split('.'); if (parts.length !== 3 || parts[0] !== STATELESS_KEY_PREFIX) return null; const payload = parts[1]; const sig = parts[2]; const expected = await signStatelessPayload(payload, env); if (!expected || expected !== sig) return null; try { return JSON.parse(base64UrlToText(payload)); } catch { return null; } }
 function parseJsonValue(value, fallback = null) { if (!value) return fallback; try { return JSON.parse(value); } catch { return fallback; } }
 async function stripeSession(sessionId, env = {}) { const key = env.STRIPE_RESTRICTED_KEY || env.STRIPE_SECRET_KEY || ''; const res = await fetch(`https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`, { headers: { authorization: `Bearer ${key}` } }); return res.json(); }
-async function buildPaidRecordFromSession(sessionId, env = {}) { const session = await stripeSession(sessionId, env); if (session?.payment_status !== 'paid') return null; const meta = session.metadata || {}; const tier = String(meta.tier || 'deep_19'); const creditsTotal = toNumber(meta.credits, tier === 'single_9' ? 5 : tier === 'deep_19' ? 25 : 100); return { key: '', tier, credits_total: creditsTotal, credits_remaining: creditsTotal, session_id: sessionId, created_at: new Date().toISOString(), scans_completed: 0, target: String(meta.target || ''), scan_type: String(meta.scan_type || 'mcp'), project_name: String(meta.project_name || ''), audit_id: String(meta.audit_id || '') }; }
+function isPaidSession(session) { return session?.status === 'complete' && session?.payment_status === 'paid' && Number(session?.amount_total) > 0; }
+async function buildPaidRecordFromSession(sessionId, env = {}) {
+  const session = await stripeSession(sessionId, env);
+  if (!isPaidSession(session)) return null;
+  const meta = session.metadata || {};
+  const tier = meta.tier === 'deep_19' ? 'deep_19' : meta.tier === 'bundle_49' ? 'bundle_49' : 'single_9';
+  const amount = Number(session.amount_total);
+  const discounted = Number(session.total_details?.amount_discount) > 0;
+  const tierAmount = PRICE_MAP[tier].price * 100;
+  if (amount !== tierAmount && !discounted) return null;
+  const creditsTotal = PRICE_MAP[tier].credits;
+  return { key: '', tier, credits_total: creditsTotal, credits_remaining: creditsTotal, session_id: sessionId, created_at: new Date().toISOString(), scans_completed: 0, target: String(meta.target || ''), scan_type: String(meta.scan_type || 'mcp'), project_name: String(meta.project_name || ''), audit_id: String(meta.audit_id || '') };
+}
+
 async function getProKeyRecord(env = {}, apiKey) {
   if (!apiKey) return null;
   const key = String(apiKey);
@@ -340,7 +354,10 @@ async function ensurePaidApiKey(sessionId, env = {}) { const existing = parseJso
   const statelessKey = await mintStatelessProKey(record, env);
   const storedKey = await safeKvPut(env, `pro_key:${kvKey}`, JSON.stringify(record), 31536000);
   const linked = await safeKvPut(env, `pro_session:${sessionId}`, JSON.stringify({ key: kvKey }), 31536000);
-  if (storedKey && linked) return { api_key: kvKey, record, stateless: false };
+  if (storedKey && linked) {
+    await kvIncr(env, 'stats:pro_activations');
+    return { api_key: kvKey, record, stateless: false };
+  }
   if (!statelessKey) return null;
   record.key = statelessKey;
   return { api_key: statelessKey, record, stateless: true };
@@ -556,7 +573,7 @@ export async function handleMcpRequest(request, env = {}, mode = 'all', ctx) {
       return jsonRpcError(id, -32602, 'Invalid or missing session_id', protocolVersion, 400);
     }
     const ensured = await ensurePaidApiKey(sid, env);
-    if (!ensured) return jsonRpcError(id, -32001, 'Session not paid or not found', protocolVersion, 401);
+    if (!ensured) return jsonRpcError(id, -32001, 'Checkout session is not paid', protocolVersion, 402);
     const rec = ensured.record;
     result = { ok: true, api_key: ensured.api_key, audits: Number(rec.credits_remaining ?? rec.credits_total ?? 0) };
   }

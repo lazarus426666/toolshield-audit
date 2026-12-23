@@ -206,7 +206,7 @@ test('GET /audit owner repo renders badge preview workflow snippet and $9 checko
 });
 
 
-test('/api/pro/activate accepts no_payment_required complete and rejects unpaid complete', async () => {
+test('/api/pro/activate rejects no_payment_required and unpaid complete sessions', async () => {
   const envObj = env();
   globalThis.fetch = async (url) => {
     const s = String(url);
@@ -214,10 +214,9 @@ test('/api/pro/activate accepts no_payment_required complete and rejects unpaid 
     if (s.includes('/v1/checkout/sessions/cs_test_unpaidcompleteabcdefgh')) return new Response(JSON.stringify({ id: 'cs_test_unpaidcompleteabcdefgh', payment_status: 'unpaid', status: 'complete', amount_total: 900, metadata: { tier: 'single_9' } }), { headers: { 'content-type': 'application/json' } });
     throw new Error(`unexpected fetch ${url}`);
   };
-  const okRes = await handleRequest(new Request('https://x/api/pro/activate?session_id=cs_test_freecompleteabcdefghijkl'), envObj);
-  const okData = await okRes.json();
-  assert.equal(okRes.status, 200);
-  assert.ok(okData.api_key);
+  const zeroRes = await handleRequest(new Request('https://x/api/pro/activate?session_id=cs_test_freecompleteabcdefghijkl'), envObj);
+  assert.equal(zeroRes.status, 402);
+  assert.deepEqual(await zeroRes.json(), { ok: false, error: 'Checkout session is not paid' });
   const badRes = await handleRequest(new Request('https://x/api/pro/activate?session_id=cs_test_unpaidcompleteabcdefgh'), envObj);
   assert.equal(badRes.status, 402);
   assert.deepEqual(await badRes.json(), { ok: false, error: 'Checkout session is not paid' });

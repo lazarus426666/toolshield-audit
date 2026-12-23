@@ -30,7 +30,7 @@ test('claim_pro_key paid session returns api_key and writes pro_key entry', asyn
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
     assert.equal(String(url), `https://api.stripe.com/v1/checkout/sessions/${sessionId}`);
-    return new Response(JSON.stringify({ payment_status: 'paid', metadata: { tier: 'single_9' } }), { headers: { 'content-type': 'application/json' } });
+    return new Response(JSON.stringify({ status: 'complete', payment_status: 'paid', amount_total: 900, metadata: { tier: 'single_9' } }), { headers: { 'content-type': 'application/json' } });
   };
   try {
     const res = await handleRequest(mcpCall(3, 'claim_pro_key', { session_id: sessionId }), env);
@@ -54,7 +54,7 @@ test('claim_pro_key is idempotent and fetches Stripe once', async () => {
   let fetchCount = 0;
   globalThis.fetch = async () => {
     fetchCount += 1;
-    return new Response(JSON.stringify({ payment_status: 'paid', metadata: { tier: 'single_9' } }), { headers: { 'content-type': 'application/json' } });
+    return new Response(JSON.stringify({ status: 'complete', payment_status: 'paid', amount_total: 900, metadata: { tier: 'single_9' } }), { headers: { 'content-type': 'application/json' } });
   };
   try {
     const first = await handleRequest(mcpCall(4, 'claim_pro_key', { session_id: sessionId }), env);
@@ -66,14 +66,14 @@ test('claim_pro_key is idempotent and fetches Stripe once', async () => {
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test('claim_pro_key unpaid session returns HTTP 401, -32001, and writes no pro_key', async () => {
+test('claim_pro_key unpaid session returns HTTP 402, -32001, and writes no pro_key', async () => {
   const env = kvEnv();
   const sessionId = 'cs_test_ZYXWVUTSRQPONMLKJIHG';
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => new Response(JSON.stringify({ payment_status: 'unpaid' }), { headers: { 'content-type': 'application/json' } });
+  globalThis.fetch = async () => new Response(JSON.stringify({ status: 'complete', payment_status: 'unpaid', amount_total: 900 }), { headers: { 'content-type': 'application/json' } });
   try {
     const res = await handleRequest(mcpCall(6, 'claim_pro_key', { session_id: sessionId }), env);
-    assert.equal(res.status, 401);
+    assert.equal(res.status, 402);
     const data = await res.json();
     assert.equal(data.error.code, -32001);
     assert.equal([...env.AUDIT_KV.store.keys()].filter((k) => k.startsWith('pro_key:')).length, 0);
