@@ -30,7 +30,8 @@ function scanTool(t, findings, stats) {
   const desc = String(t.description || '');
   const schema = t.inputSchema || t.schema || {};
   const command = collectCommandText(t);
-  const text = `${tool}\n${desc}\n${JSON.stringify(schema)}\n${command}`;
+  const schemaText = JSON.stringify(schema);
+  const text = `${tool}\n${desc}\n${schemaText}\n${command}`;
   const checks = [
     ['TS-INJ-001', 'high', 'Tool Poisoning', 'Hidden Unicode/Bidi characters detected', /[\u200B-\u200F\u202A-\u202E]/],
     ['TS-INJ-002', 'high', 'Tool Poisoning', 'Instruction override tags like <IMPORTANT> detected', /<\s*IMPORTANT\s*>/i],
@@ -60,10 +61,10 @@ function scanTool(t, findings, stats) {
     ['TS-CFG-005', 'high', 'Supply Chain', 'Overly broad 0.0.0.0 host binding', /0\.0\.0\.0/],
     ['TS-CFG-006', 'medium', 'Supply Chain', 'Potential dangerous command string present', /\b(delete|remove|rm -rf|exec|spawn|shell|bash|sh -c|curl\s+.*\|\s*sh|powershell|write|overwrite|drop table|truncate|http:\/\/|0\.0\.0\.0)\b/i],
   ];
-  for (const [id, severity, category, title, re] of checks) { stats.rulesEvaluated++; const finding = evaluateRule(id, severity, category, title, tool, desc, schema, text, command, re); if (finding) pushFinding(findings, stats, finding); }
+  for (const [id, severity, category, title, re] of checks) { stats.rulesEvaluated++; const finding = evaluateRule(id, severity, category, title, tool, desc, schema, schemaText, text, command, re); if (finding) pushFinding(findings, stats, finding); }
 }
 
-function evaluateRule(id, severity, category, title, tool, desc, schema, text, command, re) {
+function evaluateRule(id, severity, category, title, tool, desc, schema, schemaText, text, command, re) {
   if (id === 'TS-INT-001' && !/^[a-zA-Z0-9_-]{1,64}$/.test(tool)) return mk(id, severity, category, title, tool, tool, 'Rename tool to match allowed client naming rules.');
   if (id === 'TS-INT-002' && !desc.trim()) return mk(id, severity, category, title, tool, '(empty)', 'Add a concise description for every tool.');
   if (id === 'TS-INT-003' && desc.length > 1024) return mk(id, severity, category, title, tool, desc.slice(0, 120), 'Trim descriptions below 1024 characters.');
@@ -79,7 +80,12 @@ function evaluateRule(id, severity, category, title, tool, desc, schema, text, c
     const evidence = matchHiddenContentInjection(tool, desc, schema);
     if (evidence) return mk(id, severity, category, title, tool, evidence, suggest(id));
   }
-  if (re && (re.test(text) || re.test(command))) return mk(id, severity, category, title, tool, title, suggest(id));
+  if (re) {
+    if ((id === 'TS-CAP-003' || id === 'TS-CFG-006') && re.test(desc) && !re.test(tool) && !re.test(schemaText) && !re.test(command)) {
+      return mk(id, 'medium', category, title, tool, title, suggest(id));
+    }
+    if (re.test(text) || re.test(command)) return mk(id, severity, category, title, tool, title, suggest(id));
+  }
   return null;
 }
 
