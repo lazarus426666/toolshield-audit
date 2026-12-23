@@ -140,6 +140,63 @@ test('/api/checkout supports all tiers with correct Stripe price mapping', async
   assert.match(calls[2], /metadata%5Bcredits%5D=100/);
 });
 
+test('/api/pro/recover rejects invalid session ids with no-store', async () => {
+  const env = makeEnv();
+  const res = await handleRequest(new Request('https://x/api/pro/recover', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': '1.2.3.4' }, body: JSON.stringify({ session_id: 'bogus' }) }), env);
+  const data = await res.json();
+  assert.equal(res.status, 400);
+  assert.equal(res.headers.get('cache-control'), 'no-store');
+  assert.equal(data.error, 'Invalid session_id');
+});
+
+test('/api/pro/recover returns paid key and reuses existing KV record without another Stripe call', async () => {
+  const env = makeEnv();
+  let stripeCalls = 0;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('https://api.stripe.com/v1/checkout/sessions/cs_test_abcdefghijklmnopqrst')) {
+      stripeCalls += 1;
+      return new Response(JSON.stringify({ id: 'cs_test_abcdefghijklmnopqrst', status: 'complete', payment_status: 'paid', amount_total: 900, metadata: { tier: 'single_9', credits: '5' } }), { headers: { 'content-type': 'application/json' } });
+    }
+    throw new Error(`Unexpected fetch ${url}`);
+  };
+  const first = await handleRequest(new Request('https://x/api/pro/recover', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': '1.2.3.4' }, body: JSON.stringify({ session_id: 'cs_test_abcdefghijklmnopqrst' }) }), env);
+  const firstJson = await first.json();
+  const second = await handleRequest(new Request('https://x/api/pro/recover?session_id=cs_test_abcdefghijklmnopqrst', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': '1.2.3.4' }, body: '{}' }), env);
+  const secondJson = await second.json();
+  assert.equal(first.status, 200);
+  assert.equal(second.status, 200);
+  assert.match(firstJson.api_key, /^ts_live_[a-f0-9]{32}$/);
+  assert.equal(firstJson.api_key, secondJson.api_key);
+  assert.equal(stripeCalls, 1);
+});
+
+test('/api/pro/recover returns existing key from prelinked KV without hitting Stripe', async () => {
+  const env = makeEnv();
+  const key = 'ts_live_1234567890abcdef1234567890abcd';
+  await env.AUDIT_KV.put('pro_session:cs_test_existing01', JSON.stringify({ key }));
+  await env.AUDIT_KV.put('pro_key:'+key, JSON.stringify({ key, tier: 'single_9', credits_total: 5, credits_remaining: 5, scans_completed: 0, created_at: '2026-01-01T00:00:00.000Z' }));
+  globalThis.fetch = async (url) => { throw new Error(`Unexpected fetch ${url}`); };
+  const res = await handleRequest(new Request('https://x/api/pro/recover', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': '4.3.2.1' }, body: JSON.stringify({ session_id: 'cs_test_existing01' }) }), env);
+  const data = await res.json();
+  assert.equal(res.status, 200);
+  assert.equal(data.api_key, key);
+});
+
+test('/api/pro/recover returns 402 for unpaid sessions', async () => {
+  const env = makeEnv();
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('https://api.stripe.com/v1/checkout/sessions/cs_test_unpaid1234')) {
+      return new Response(JSON.stringify({ id: 'cs_test_unpaid1234', status: 'complete', payment_status: 'unpaid', amount_total: 900, metadata: { tier: 'single_9' } }), { headers: { 'content-type': 'application/json' } });
+    }
+    throw new Error(`Unexpected fetch ${url}`);
+  };
+  const res = await handleRequest(new Request('https://x/api/pro/recover', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': '5.6.7.8' }, body: JSON.stringify({ session_id: 'cs_test_unpaid1234' }) }), env);
+  const data = await res.json();
+  assert.equal(res.status, 402);
+  assert.equal(res.headers.get('cache-control'), 'no-store');
+  assert.equal(data.error, 'Payment not completed — this was not a paid purchase.');
+});
+
 test('/api/pro/activate is idempotent and mints a stable API key', async () => {
   const env = makeEnv();
   let stripeCalls = 0;
