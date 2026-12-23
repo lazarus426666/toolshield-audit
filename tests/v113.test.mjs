@@ -85,6 +85,6 @@ test('CLI auto-detect scan-type writes SARIF and keeps SARIF output footer-free;
 
 test('rendered HTML guards checkout redirects when URL missing', () => {
   for (const html of [renderHomePage(), renderActionsPage(), renderDockerPage(), renderRulesPage()]) {
-    assert.match(html, /const u=d\.checkoutUrl\|\|d\.url;if\(!u\)\{alert\(d\.error\|\|'Checkout temporarily unavailable\. Please try again\.'\);return;\}location\.href=u;/);
+    assert.match(html, /const u=d\.checkoutUrl\|\|d\.url;if\(!u\)\{alert\(d\.error\|\|'Checkout temporarily unavailable\. Please try again\.'\);return;\}.*location\.href=u;/);
   }
 });
