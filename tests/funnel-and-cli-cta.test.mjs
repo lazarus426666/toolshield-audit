@@ -9,12 +9,17 @@ import { handleRequest } from '../src/worker.js';
 class KV { constructor(){ this.m=new Map(); } async get(k){ return this.m.get(k) ?? null; } async put(k,v){ this.m.set(k,v); } }
 const makeEnv = () => ({ AUDIT_KV: new KV(), STRIPE_RESTRICTED_KEY: 'rk_test', STRIPE_PRICE_SINGLE_9: 'price_single' });
 
-test('homepage pro_session increments funnel counter and funnel endpoint sees same KV state', async () => {
+test('homepage pro_session increments funnel counter and passes telemetry promise to ctx.waitUntil', async () => {
   const env = makeEnv();
   env.FUNNEL_ADMIN_KEY = 'secret123';
   const sessionId = 'cs_live_a1b2c3d4e5f67890';
-  const homeRes = await handleRequest(new Request(`https://x/?pro_session=${sessionId}`), env);
+  const waits = [];
+  const ctx = { waitUntil(promise) { waits.push(promise); } };
+  const homeRes = await handleRequest(new Request(`https://x/?pro_session=${sessionId}`), env, ctx);
   assert.equal(homeRes.status, 200);
+  assert.equal(waits.length, 1);
+  assert.equal(typeof waits[0]?.then, 'function');
+  await Promise.all(waits);
   const funnelRes = await handleRequest(new Request('https://x/api/pro/funnel', { headers: { 'x-funnel-key': 'secret123' } }), env);
   assert.equal(funnelRes.status, 200);
   const data = await funnelRes.json();

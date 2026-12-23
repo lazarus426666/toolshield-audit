@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handleRequest } from '../src/worker.js';
-import { renderDemoPage, renderHomePage } from '../src/ui.js';
+import { renderHomePage } from '../src/ui.js';
 
 class KV {
   constructor() { this.m = new Map(); }
@@ -33,14 +33,14 @@ test('/api/checkout uses cancelled checkout return URL for cancel_url', async ()
   assert.match(body, /cancel_url=https%3A%2F%2Fapp\.toolshield-audit\.workers\.dev%2F%3Fcheckout%3Dcancelled%23pro/);
 });
 
-test('rendered checkout HTML includes pending checkout storage and resume banner', async () => {
-  const html = renderDemoPage();
+test('rendered home HTML includes pending checkout storage and resume banner', async () => {
+  const html = renderHomePage('https://x');
   assert.match(html, /ts_pending_checkout/);
   assert.match(html, /ts-resume-banner/);
 });
 
 test('resume banner dismiss logic clears pending checkout storage', async () => {
-  const html = renderDemoPage();
+  const html = renderHomePage('https://x');
   assert.match(html, /removeItem\('ts_pending_checkout'\)/);
 });
 
