@@ -8,7 +8,7 @@ test('cli prints markdown and exits non-zero on medium findings', () => {
   const bad = spawnSync('node', ['bin/toolshield-audit.mjs', 'examples/vulnerable-mcp.json', '--format', 'markdown'], { cwd, encoding: 'utf8' });
   assert.equal(bad.status, 2);
   assert.match(bad.stdout, /ToolShield Audit Report/);
-  assert.match(bad.stderr, /app\.toolshield-audit\.workers\.dev/);
+  assert.equal((bad.stdout.match(/Pro: CI gating \+ SARIF \+ 5 deep audits for \$9 -> https:\/\/app\.toolshield-audit\.workers\.dev\/#pro/g) || []).length, 1);
 });
 
 test('cli can emit sarif json', () => {
@@ -24,4 +24,5 @@ test('cli can emit json', () => {
   assert.equal(ok.status, 0);
   const report = JSON.parse(ok.stdout);
   assert.equal(typeof report.score, 'number');
+  assert.match(ok.stderr, /Pro: CI gating \+ SARIF \+ 5 deep audits for \$9/);
 });

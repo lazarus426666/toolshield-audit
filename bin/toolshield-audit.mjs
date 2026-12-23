@@ -11,7 +11,7 @@ import { auditText, toSarif as toDockerSarif } from '../src/docker-audit.js';
 const require = createRequire(import.meta.url);
 const pkg = require('../package.json');
 const VERSION = '1.13.0';
-const REMEDIATION_FOOTER = 'Upgrade to the $9 Pro Deep Audit for an LLM-assisted remediation report & patch plan: https://app.toolshield-audit.workers.dev/#pro';
+const PRO_FOOTER = 'Pro: CI gating + SARIF + 5 deep audits for $9 -> https://app.toolshield-audit.workers.dev/#pro';
 const args = process.argv.slice(2);
 
 if (args.includes('--help') || args.includes('-h') || !args.length) usage(0);
@@ -43,7 +43,11 @@ const output = format === 'sarif'
     ? JSON.stringify(report, null, 2)
     : toHuman(resolvedScanType, report);
 process.stdout.write(`${output}\n`);
-if (hasHighOrCritical(report)) process.stderr.write(`${REMEDIATION_FOOTER}\n`);
+if (format === 'json') {
+  process.stderr.write(`${PRO_FOOTER}\n`);
+} else if (!['sarif'].includes(format)) {
+  process.stdout.write(`${PRO_FOOTER}\n`);
+}
 process.exit(shouldExitNonZero(report, format, failOn) ? 2 : 0);
 
 function normalizeFormat(value) {
@@ -151,7 +155,6 @@ function thresholdTriggered(report, threshold) {
   const min = order[threshold] || 3;
   return (report.findings || []).some((finding) => (order[finding.severity] || 0) >= min);
 }
-function hasHighOrCritical(report) { return (report.findings || []).some((finding) => ['high', 'critical'].includes(finding.severity)); }
 function shouldExitNonZero(report, formatValue, threshold) { return !['json', 'sarif'].includes(formatValue) && thresholdTriggered(report, threshold); }
 function usage(code) {
   console.log('Usage: node bin/toolshield-audit.mjs <file> --format json|sarif|markdown [--scan-type auto|mcp|rules|actions|dockerfile] [--sarif-file path] [--fail-on low|medium|high|critical] [--mcp]');
