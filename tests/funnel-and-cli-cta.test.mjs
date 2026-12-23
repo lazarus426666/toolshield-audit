@@ -40,7 +40,7 @@ test('funnel endpoint auth and success cases', async () => {
   res = await handleRequest(new Request('https://x/api/pro/funnel?key=secret123'), env);
   const data = await res.json();
   assert.equal(res.status, 200);
-  assert.deepEqual(data, { ok: true, counters: { checkout_return: 2, activate_ok: 0, activate_unpaid: 0, recover_ok: 0, recover_unpaid: 0 } });
+  assert.deepEqual(data, { ok: true, counters: { checkout_return: 2, activate_ok: 0, activate_unpaid: 0, recover_ok: 0, recover_unpaid: 0, webhook_activate: 0 } });
 });
 
 test('CLI tailored CTA line present for human findings, absent for zero findings and json', () => {
