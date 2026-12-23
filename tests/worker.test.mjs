@@ -144,15 +144,15 @@ test('/api/pro/activate is idempotent and mints a stable API key', async () => {
   const env = makeEnv();
   let stripeCalls = 0;
   globalThis.fetch = async (url) => {
-    if (String(url).includes('https://api.stripe.com/v1/checkout/sessions/cs_paid')) {
+    if (String(url).includes('https://api.stripe.com/v1/checkout/sessions/cs_test_abcdefghijklmnopqrst')) {
       stripeCalls += 1;
-      return new Response(JSON.stringify({ id: 'cs_paid', payment_status: 'paid', metadata: { tier: 'single_9', credits: '5' } }), { headers: { 'content-type': 'application/json' } });
+      return new Response(JSON.stringify({ id: 'cs_test_abcdefghijklmnopqrst', status: 'complete', payment_status: 'paid', amount_total: 900, metadata: { tier: 'single_9', credits: '5' } }), { headers: { 'content-type': 'application/json' } });
     }
     throw new Error(`Unexpected fetch ${url}`);
   };
-  const first = await handleRequest(new Request('https://x/api/pro/activate?session_id=cs_paid'), env);
+  const first = await handleRequest(new Request('https://x/api/pro/activate?session_id=cs_test_abcdefghijklmnopqrst'), env);
   const firstJson = await first.json();
-  const second = await handleRequest(new Request('https://x/api/pro/activate?session_id=cs_paid'), env);
+  const second = await handleRequest(new Request('https://x/api/pro/activate?session_id=cs_test_abcdefghijklmnopqrst'), env);
   const secondJson = await second.json();
   assert.equal(first.status, 200);
   assert.equal(second.status, 200);
@@ -188,10 +188,8 @@ test('/api/pro/audit decrements credits, supports modes, and returns ci gate res
   assert.equal(data.ai_remediation, 'AI remediation');
   res = await handleRequest(new Request('https://x/api/pro/audit', { method: 'POST', headers: { 'x-api-key': 'ts_live_rules1234567890abcdef1234567890' }, body: JSON.stringify({ mode: 'mcp', manifest: { tools: [] }, fail_on: 'medium' }) }), env);
   data = await res.json();
-  assert.equal(data.mode, 'mcp');
-  assert.equal(data.grade, 'A');
-  assert.equal(typeof data.grade, 'string');
-  assert.equal(data.score, 100);
+  assert.equal(res.status, 400);
+  assert.match(data.error, /No tools found in payload/);
   res = await handleRequest(new Request('https://x/api/pro/audit', { method: 'POST', headers: { 'x-api-key': 'ts_live_rules1234567890abcdef1234567890' }, body: JSON.stringify({ mode: 'actions', filename: '.github/workflows/ci.yml', content: 'name: ci\non:\n  pull_request_target:\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo test' }) }), env);
   data = await res.json();
   assert.equal(data.mode, 'actions');

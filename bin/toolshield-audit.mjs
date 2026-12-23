@@ -10,7 +10,7 @@ import { auditText, toSarif as toDockerSarif } from '../src/docker-audit.js';
 
 const require = createRequire(import.meta.url);
 const pkg = require('../package.json');
-const VERSION = '1.13.0';
+const VERSION = '1.14.32';
 const PRO_FOOTER = 'Pro: CI gating + SARIF + 5 deep audits for $9 -> https://app.toolshield-audit.workers.dev/#pro';
 const args = process.argv.slice(2);
 
