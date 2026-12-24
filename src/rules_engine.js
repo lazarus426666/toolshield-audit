@@ -1,4 +1,4 @@
-const RULES = [
+export const RULES = [
   { id: 'ARL-001', title: 'Unicode bidi override', severity: 'high', category: 'unicode', pattern: /[\u202A-\u202E\u2066-\u2069\u061C]/u, message: 'Unicode bidi override or isolate control character detected.' },
   { id: 'ARL-002', title: 'Unicode tags block', severity: 'high', category: 'unicode', pattern: /[\u{E0000}-\u{E007F}]/u, message: 'Unicode Tags block character detected.' },
   { id: 'ARL-003', title: 'Zero-width stealth char', severity: 'medium', category: 'unicode', pattern: /[\u200B-\u200F]/u, message: 'Zero-width or directional stealth character detected.' },
