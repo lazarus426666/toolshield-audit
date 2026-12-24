@@ -33,7 +33,7 @@ test('hero free scan link is first inside actions and paid $9 CTA uses secondary
   const html = renderHomePage('https://example.com');
   const match = html.match(/<div class="actions">([\s\S]*?)<\/div><ul>/);
   assert.ok(match);
-  assert.match(match[1], /^<a class="cta" href="#free-scan" aria-label="Run the free MCP config security scan">Run the free scan — no signup<\/a><a class="secondary" href="#pro" aria-label="Scan my repo — \$9 full security report">Scan my repo — \$9 full report<\/a>/);
+  assert.match(match[1], /^<a class="cta" href="#free-scan" aria-label="Run the free MCP config security scan">Run the free scan — no signup needed<\/a><a class="secondary" href="#pro" aria-label="Scan my repo — \$9 full security report">Scan my repo — \$9 full report<\/a>/);
 });
 
 test('allow_promotion_codes is gated by env.ALLOW_PROMOTION_CODES', async () => {
