@@ -16,6 +16,18 @@ const HTML_HEADERS = { 'content-type': 'text/html; charset=utf-8' };
 const SVG_HEADERS = { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'public, max-age=86400' };
 const XML_HEADERS = { 'content-type': 'application/xml; charset=utf-8' };
 const APP_URL = 'https://app.toolshield-audit.workers.dev';
+
+function renderPricingPage() {
+  const tiers = [
+    { title: 'Entry Deep Audit', price: '$2', audits: '1 audit', tier: 'entry_2' },
+    { title: 'Instant Deep Audit + Fix Patch', price: '$9', audits: '5 audits', tier: 'single_9' },
+    { title: 'Deep Audit', price: '$19', audits: '25 audits', tier: 'deep_19' },
+    { title: 'Bundle Pack', price: '$49', audits: '100 audits', tier: 'bundle_49' },
+  ];
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  const cards = tiers.map((t) => `<li><strong>${esc(t.title)}</strong>: ${esc(t.price)} / ${esc(t.audits)}</li>`).join('');
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pricing</title><meta name="description" content="ToolShield Audit pricing"><style>body{font:16px/1.5 system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 16px;color:#0f172a}a{color:#4f46e5}.panel{border:1px solid #dbe4f0;border-radius:16px;padding:20px;margin:16px 0}</style></head><body><div class="panel"><h1>Pricing</h1><p><a href="/#free-scan">Free scan</a> · <a href="/#pricing">Homepage pricing section</a></p><ul>${cards}</ul></div></body></html>`;
+}
 const DISCOVERY_TOOL_NAMES = ['audit_mcp_tools', 'audit_agent_rules', 'audit_github_actions', 'audit_github_repo', 'audit_dockerfile', 'get_pro_checkout_link', 'pro_deep_audit'];
 const INDEXNOW_KEY = 'b3d8dee591d25fe49fc0a64c3b1225d9';
 const PRO_KEY_PREFIX = 'pro_key:';
