@@ -93,6 +93,6 @@ test('free scan email label says optional', async () => {
   const env = makeEnv();
   const res = await handleRequest(new Request('https://x/'), env);
   const html = await res.text();
-  assert.match(html, /<label[^>]*for="free-scan-email"[^>]*>Work email \(optional\) — we'll send your report link and fixes<\/label>/);
+  assert.match(html, /<label[^>]*for="free-scan-email"[^>]*>Work email \(optional\) — for follow-up on your report and fixes<\/label>/);
   assert.match(html, /<label[^>]*for="free-scan-email"[^>]*>[^<]*\(optional\)/i);
 });
