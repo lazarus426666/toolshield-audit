@@ -218,6 +218,34 @@ test('/api/pro/activate is idempotent and mints a stable API key', async () => {
   assert.equal(stripeCalls, 1);
 });
 
+test('/api/pro/activate accepts pro_session and still prefers session_id when both are present', async () => {
+  const env = makeEnv();
+  const stripeUrls = [];
+  globalThis.fetch = async (url) => {
+    const s = String(url);
+    stripeUrls.push(s);
+    if (s.includes('https://api.stripe.com/v1/checkout/sessions/cs_live_abcdefgh1234')) {
+      return new Response(JSON.stringify({ id: 'cs_live_abcdefgh1234', status: 'complete', payment_status: 'unpaid', amount_total: 900, metadata: { tier: 'single_9' } }), { headers: { 'content-type': 'application/json' } });
+    }
+    if (s.includes('https://api.stripe.com/v1/checkout/sessions/cs_test_winsession1234')) {
+      return new Response(JSON.stringify({ id: 'cs_test_winsession1234', status: 'complete', payment_status: 'unpaid', amount_total: 900, metadata: { tier: 'single_9' } }), { headers: { 'content-type': 'application/json' } });
+    }
+    throw new Error(`Unexpected fetch ${s}`);
+  };
+  const proSessionRes = await handleRequest(new Request('https://x/api/pro/activate?pro_session=cs_live_abcdefgh1234'), env);
+  const proSessionData = await proSessionRes.json();
+  assert.equal(proSessionRes.status, 402);
+  assert.equal(proSessionData.error, 'Payment not completed — this was not a paid purchase.');
+  const precedenceRes = await handleRequest(new Request('https://x/api/pro/activate?session_id=cs_test_winsession1234&pro_session=cs_live_abcdefgh1234'), env);
+  const precedenceData = await precedenceRes.json();
+  assert.equal(precedenceRes.status, 402);
+  assert.equal(precedenceData.error, 'Payment not completed — this was not a paid purchase.');
+  assert.ok(stripeUrls.some((s) => s.includes('/cs_live_abcdefgh1234')));
+  assert.ok(stripeUrls.some((s) => s.includes('/cs_test_winsession1234')));
+  assert.equal(stripeUrls.filter((s) => s.includes('/cs_live_abcdefgh1234')).length, 2);
+  assert.equal(stripeUrls.filter((s) => s.includes('/cs_test_winsession1234')).length, 2);
+});
+
 test('/api/pro/status returns key status and rejects invalid keys', async () => {
   const env = makeEnv();
   await env.AUDIT_KV.put('pro_key:ts_live_test1234567890abcdef1234567890ab', JSON.stringify({ key: 'ts_live_test1234567890abcdef1234567890ab', tier: 'bundle_49', credits_total: 100, credits_remaining: 88, scans_completed: 12, created_at: '2026-01-01T00:00:00.000Z' }));

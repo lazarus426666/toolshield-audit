@@ -144,9 +144,13 @@ async function rateLimitByIp(request, env, scope, limit = 8, windowSec = 60) {
   return null;
 }
 function getSessionIdFromRequest(request, body = {}) {
-  const urlSession = new URL(request.url).searchParams.get('session_id');
+  const params = new URL(request.url).searchParams;
+  const urlSession = params.get('session_id');
+  const urlProSession = params.get('pro_session');
+  // pro_session is the success_url param name used after Stripe checkout.
   const bodySession = body && typeof body === 'object' ? body.session_id : '';
-  return String(urlSession || bodySession || '').trim();
+  const bodyProSession = body && typeof body === 'object' ? body.pro_session : '';
+  return String(urlSession || urlProSession || bodySession || bodyProSession || '').trim();
 }
 function isValidStripeSessionId(sessionId) {
   return /^cs_(live|test)_[A-Za-z0-9]{8,128}$/.test(String(sessionId || ''));
