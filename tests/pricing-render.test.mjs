@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { renderHomePage, renderActionsPage, renderDockerPage } from '../src/ui.js';
 
 const PAID_OFFERS = [
+  { label: 'Entry Deep Audit \u2014 $2 for 1 Pro audit', price: '2', priceCurrency: 'USD', name: '1 Pro audit' },
   {
     label: 'Instant Deep Audit + Fix Patch — $9 for 5 Pro audits',
     price: '9',
