@@ -1,4 +1,4 @@
-import { renderHomePage, renderReportPage, renderRulesPage, renderGuidePage, renderDockerPage, renderActionsPage, renderDemoPage, renderSampleReportPage, layout } from './ui.js';
+import { renderHomePage, renderReportPage, renderRulesPage, renderGuidePage, renderDockerPage, renderActionsPage, renderDemoPage, renderSampleReportPage, layout, pricingCard, checkoutScript } from './ui.js';
 import { ROUTES as SEO_ROUTES } from './seo_pages.js';
 import { renderDirectoryPage, DIRECTORY_REPOS, findDirectoryAudit, getDirectoryApiPayload } from './directory.js';
 import { scanInput, toMarkdown, toSarif } from './scanner.js';
@@ -61,9 +61,8 @@ function renderPricingPage(origin) {
     { title: 'Deep Audit', price: '$19', audits: '25 audits', tier: 'deep_19' },
     { title: 'Bundle Pack', price: '$49', audits: '100 audits', tier: 'bundle_49' },
   ];
-  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-  const cards = tiers.map((t) => `<li><strong>${esc(t.title)}</strong>: ${esc(t.price)} / ${esc(t.audits)}</li>`).join('');
-  return renderStaticPage(origin, '/pricing', 'MCP Security Audit Pricing', 'Compare ToolShield Audit pricing for free scans and paid MCP security audit credits with instant remediation packs.', `<div class="panel"><h1>MCP Security Audit Pricing</h1><p><a href="/#free-scan">Free scan</a> · <a href="/#pricing">Homepage pricing section</a></p><ul>${cards}</ul></div>`);
+  const cards = tiers.map((t) => `<div><div><strong>${t.audits}</strong></div>${pricingCard(t.title, t.price, t.tier, 'mcp')}</div>`).join('');
+  return renderStaticPage(origin, '/pricing', 'MCP Security Audit Pricing', 'Compare ToolShield Audit pricing for free scans and paid MCP security audit credits with instant remediation packs.', `<div class="panel"><h1>MCP Security Audit Pricing</h1><p><a href="/#free-scan">Free scan</a> · <a href="/#pricing">Homepage pricing section</a></p><div class="cards">${cards}</div></div>${checkoutScript('mcp')}`);
 }
 
 function renderAboutPage(origin) {
