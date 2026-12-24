@@ -1,4 +1,6 @@
 # ToolShield Audit
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-lazarus426666-toolshield-audit-33010ae8/badge.svg)](https://www.tensorblock.co/mcp/servers/github-lazarus426666-toolshield-audit-33010ae8)
+
 
 npm install -g toolshield-audit   # or: npx toolshield-audit ./mcp.json
 Live web scanner (free): https://app.toolshield-audit.workers.dev/ · Pro audit from $9: https://app.toolshield-audit.workers.dev/#pro
