@@ -548,7 +548,7 @@ export async function handleMcpRequest(request, env = {}, mode = 'all', ctx) {
     const tier = ['entry_2','single_9','deep_19','bundle_49'].includes(String(args.tier || 'single_9')) ? String(args.tier || 'single_9') : 'single_9';
     const checkout = await createStripeCheckout({ tier, env, ctx, telemetryKey: 'mcp_tool_get_pro_checkout_link' });
     if (!checkout.ok) return jsonRpcError(id, -32000, checkout.error || 'Checkout unavailable', protocolVersion, 400);
-    result = { ok: true, tool: name, ...checkout, next_step: 'After checkout, visit the activation page to get your api_key, then call pro_deep_audit.', plain_english: 'One-time $9 charge for 5 deep audits; no subscription and no auto-renew — after payment the page prints your Pro API key.' };
+    result = { ok: true, tool: name, ...checkout, next_step: 'After checkout, visit the activation page to get your api_key, then call pro_deep_audit.', plain_english: 'One-time $' + checkout.price_usd + ' charge for ' + checkout.audits_included + (checkout.audits_included === 1 ? ' deep audit' : ' deep audits') + '; no subscription and no auto-renew; after payment the page prints your Pro API key.' };
   } else if (name === 'pro_deep_audit') {
     let apiKey = String(args.api_key || '').trim();
     let directSessionFlow = false;

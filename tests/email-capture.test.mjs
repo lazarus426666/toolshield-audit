@@ -82,17 +82,17 @@ test('GET / increments stats:homepage_views when ctx.waitUntil is provided', asy
 });
 
 
-test('free scan email input is required', async () => {
+test('free scan email input is not required', async () => {
   const env = makeEnv();
   const res = await handleRequest(new Request('https://x/'), env);
   const html = await res.text();
-  assert.match(html, /<input[^>]*id="free-scan-email"[^>]*required\b/);
+  assert.match(html, /<input\b(?![^>]*\brequired\b)[^>]*\bid="free-scan-email"[^>]*>/);
 });
 
-test('free scan email label no longer says optional', async () => {
+test('free scan email label says optional', async () => {
   const env = makeEnv();
   const res = await handleRequest(new Request('https://x/'), env);
   const html = await res.text();
-  assert.match(html, /<label[^>]*for="free-scan-email"[^>]*>Work email — we'll send your report link and fixes<\/label>/);
-  assert.doesNotMatch(html, /<label[^>]*for="free-scan-email"[^>]*>[^<]*\(optional\)/i);
+  assert.match(html, /<label[^>]*for="free-scan-email"[^>]*>Work email \(optional\) — we'll send your report link and fixes<\/label>/);
+  assert.match(html, /<label[^>]*for="free-scan-email"[^>]*>[^<]*\(optional\)/i);
 });

@@ -20,20 +20,20 @@ function makeEnv(overrides = {}) {
   };
 }
 
-test('hero paid $9 CTA appears before the free scan link', () => {
+test('hero free scan link appears before the paid $9 CTA', () => {
   const html = renderHomePage('https://example.com');
   const paidIndex = html.indexOf('href="#pro" aria-label="Scan my repo — $9 full security report"');
   const freeIndex = html.indexOf('href="#free-scan"');
   assert.ok(paidIndex >= 0);
   assert.ok(freeIndex >= 0);
-  assert.ok(paidIndex < freeIndex);
+  assert.ok(freeIndex < paidIndex);
 });
 
-test('hero $9 CTA is first element inside actions and uses cta class', () => {
+test('hero free scan link is first inside actions and paid $9 CTA uses secondary class', () => {
   const html = renderHomePage('https://example.com');
   const match = html.match(/<div class="actions">([\s\S]*?)<\/div><ul>/);
   assert.ok(match);
-  assert.match(match[1], /^<a class="cta" href="#pro" aria-label="Scan my repo — \$9 full security report">Scan my repo — \$9<\/a>/);
+  assert.match(match[1], /^<a class="cta" href="#free-scan" aria-label="Run the free MCP config security scan">Run the free scan — no signup<\/a><a class="secondary" href="#pro" aria-label="Scan my repo — \$9 full security report">Scan my repo — \$9 full report<\/a>/);
 });
 
 test('allow_promotion_codes is gated by env.ALLOW_PROMOTION_CODES', async () => {
