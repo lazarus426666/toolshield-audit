@@ -7,6 +7,7 @@ export function scanInput(input) {
   const stats = { rulesEvaluated: 0, findingsBySeverity: { critical: 0, high: 0, medium: 0, low: 0 } };
   const seen = new Map();
   for (const tool of parsed.tools) {
+    if (!tool || typeof tool !== 'object') continue;
     const name = tool.name || '(unnamed)';
     seen.set(name, (seen.get(name) || 0) + 1);
     scanTool(tool, findings, stats);
@@ -96,7 +97,7 @@ function normalizeInput(input) {
   if (data && Array.isArray(data.tools)) return { format: 'tools-list', tools: data.tools.map(normalizeTool) };
   if (data && data.payload && Array.isArray(data.payload.tools)) return { format: 'payload-tools', tools: data.payload.tools.map(normalizeTool) };
   if (data && data.server && Array.isArray(data.server.tools)) return { format: 'server-tools', tools: data.server.tools.map(normalizeTool) };
-  if (data && data.mcpServers) return { format: 'mcp-config', tools: Object.entries(data.mcpServers).map(([name, v]) => normalizeTool({ name, description: v.description || '', inputSchema: v.inputSchema || v.input_schema || v.schema || {}, command: JSON.stringify(v) })) };
+  if (data && data.mcpServers) return { format: 'mcp-config', tools: Object.entries(data.mcpServers).map(([name, v]) => normalizeTool({ name, description: v?.description || '', inputSchema: v?.inputSchema || v?.input_schema || v?.schema || {}, command: JSON.stringify(v) })) };
   return { format: 'unknown', tools: extractFromRaw(data) };
 }
 
