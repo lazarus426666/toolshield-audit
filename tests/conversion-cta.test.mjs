@@ -78,7 +78,7 @@ test('pro key is returned only for paid session', async () => {
   globalThis.fetch = async (url) => {
     const s = String(url);
     if (s.includes('cs_test_paidabcdefghijklmnopqrst')) {
-      return new Response(JSON.stringify({ id: 'cs_test_paidabcdefghijklmnopqrst', status: 'complete', payment_status: 'paid', amount_total: 900, metadata: { tier: 'single_9', credits: '5' } }), { headers: { 'content-type': 'application/json' } });
+      return new Response(JSON.stringify({ id: 'cs_test_paidabcdefghijklmnopqrst', status: 'complete', payment_status: 'paid', amount_total: 900, currency: 'usd', metadata: { tier: 'single_9', credits: '5' } }), { headers: { 'content-type': 'application/json' } });
     }
     if (s.includes('cs_test_abcdefghijklmnopqrstuvwxonly')) {
       return new Response(JSON.stringify({ id: 'cs_test_abcdefghijklmnopqrstuvwxonly', status: 'complete', payment_status: 'unpaid', amount_total: 0, metadata: { tier: 'single_9', credits: '5' } }), { headers: { 'content-type': 'application/json' } });

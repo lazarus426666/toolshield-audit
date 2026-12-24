@@ -61,7 +61,7 @@ test('checkout survives KV 429 and still returns Stripe session', async () => {
 test('pro activate falls back to stateless signed key when KV put throws 429', async () => {
   const env = makeEnv({ throwOnPut: true });
   globalThis.fetch = async (url) => {
-    if (String(url).includes('/checkout/sessions/cs_test_12345678901234567890')) return new Response(JSON.stringify({ id: 'cs_test_12345678901234567890', status: 'complete', payment_status: 'paid', amount_total: 900, metadata: { tier: 'single_9' } }), { headers: { 'content-type': 'application/json' } });
+    if (String(url).includes('/checkout/sessions/cs_test_12345678901234567890')) return new Response(JSON.stringify({ id: 'cs_test_12345678901234567890', status: 'complete', payment_status: 'paid', amount_total: 900, currency: 'usd', metadata: { tier: 'single_9' } }), { headers: { 'content-type': 'application/json' } });
     throw new Error(`unexpected fetch ${url}`);
   };
   const res = await handleRequest(new Request('https://x/api/pro/activate?session_id=cs_test_12345678901234567890'), env);
@@ -75,7 +75,7 @@ test('pro_deep_audit accepts paid session_id directly when KV unavailable', asyn
   const env = makeEnv({ throwOnPut: true, AZURE_ENDPOINT: 'https://azure.test', AZURE_API_KEY: 'azure_key' });
   globalThis.fetch = async (url) => {
     const s = String(url);
-    if (s.includes('/checkout/sessions/cs_live_12345678901234567890')) return new Response(JSON.stringify({ id: 'cs_live_12345678901234567890', status: 'complete', payment_status: 'paid', amount_total: 900, metadata: { tier: 'single_9', scan_type: 'mcp' } }), { headers: { 'content-type': 'application/json' } });
+    if (s.includes('/checkout/sessions/cs_live_12345678901234567890')) return new Response(JSON.stringify({ id: 'cs_live_12345678901234567890', status: 'complete', payment_status: 'paid', amount_total: 900, currency: 'usd', metadata: { tier: 'single_9', scan_type: 'mcp' } }), { headers: { 'content-type': 'application/json' } });
     if (s.includes('/openai/v1/chat/completions')) return new Response(JSON.stringify({ choices: [{ message: { content: 'AI remediation' } }] }), { headers: { 'content-type': 'application/json' } });
     throw new Error(`unexpected fetch ${s}`);
   };

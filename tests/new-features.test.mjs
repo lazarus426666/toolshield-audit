@@ -33,7 +33,7 @@ test('/api/pro/activate maps single_9 session to 5 credits', async () => {
   const envObj = env();
   globalThis.fetch = async (url) => {
     if (String(url).includes('/v1/checkout/sessions/cs_test_paidsingle9abcdefghijklmn')) {
-      return new Response(JSON.stringify({ id: 'cs_test_paidsingle9abcdefghijklmn', status: 'complete', payment_status: 'paid', amount_total: 900, metadata: { tier: 'single_9', credits: '5' } }), { headers: { 'content-type': 'application/json' } });
+      return new Response(JSON.stringify({ id: 'cs_test_paidsingle9abcdefghijklmn', status: 'complete', payment_status: 'paid', amount_total: 900, currency: 'usd', metadata: { tier: 'single_9', credits: '5' } }), { headers: { 'content-type': 'application/json' } });
     }
     throw new Error(`unexpected fetch ${url}`);
   };
@@ -68,9 +68,9 @@ test('/api/pro/activate maps missing metadata tier session to 5 credits and pres
   const envObj = env();
   globalThis.fetch = async (url) => {
     const s = String(url);
-    if (s.includes('/v1/checkout/sessions/cs_test_missingmetatierabcdefghij')) return new Response(JSON.stringify({ id: 'cs_test_missingmetatierabcdefghij', status: 'complete', payment_status: 'paid', amount_total: 900, metadata: {} }), { headers: { 'content-type': 'application/json' } });
-    if (s.includes('/v1/checkout/sessions/cs_test_bundlepaidabcdefghijklmnop')) return new Response(JSON.stringify({ id: 'cs_test_bundlepaidabcdefghijklmnop', status: 'complete', payment_status: 'paid', amount_total: 4900, metadata: { tier: 'bundle_49', credits: '100' } }), { headers: { 'content-type': 'application/json' } });
-    if (s.includes('/v1/checkout/sessions/cs_test_deeppaidabcdefghijklmnopqr')) return new Response(JSON.stringify({ id: 'cs_test_deeppaidabcdefghijklmnopqr', status: 'complete', payment_status: 'paid', amount_total: 1900, metadata: { tier: 'deep_19', credits: '25' } }), { headers: { 'content-type': 'application/json' } });
+    if (s.includes('/v1/checkout/sessions/cs_test_missingmetatierabcdefghij')) return new Response(JSON.stringify({ id: 'cs_test_missingmetatierabcdefghij', status: 'complete', payment_status: 'paid', amount_total: 900, currency: 'usd', metadata: {} }), { headers: { 'content-type': 'application/json' } });
+    if (s.includes('/v1/checkout/sessions/cs_test_bundlepaidabcdefghijklmnop')) return new Response(JSON.stringify({ id: 'cs_test_bundlepaidabcdefghijklmnop', status: 'complete', payment_status: 'paid', amount_total: 4900, currency: 'usd', metadata: { tier: 'bundle_49', credits: '100' } }), { headers: { 'content-type': 'application/json' } });
+    if (s.includes('/v1/checkout/sessions/cs_test_deeppaidabcdefghijklmnopqr')) return new Response(JSON.stringify({ id: 'cs_test_deeppaidabcdefghijklmnopqr', status: 'complete', payment_status: 'paid', amount_total: 1900, currency: 'usd', metadata: { tier: 'deep_19', credits: '25' } }), { headers: { 'content-type': 'application/json' } });
     throw new Error(`unexpected fetch ${url}`);
   };
   const missingRes = await handleRequest(new Request('https://x/api/pro/activate?session_id=cs_test_missingmetatierabcdefghij'), envObj);
@@ -204,7 +204,7 @@ test('GET /api/pro/activate returns target scan_type project_name audit_id', asy
   const envObj = env();
   globalThis.fetch = async (url) => {
     if (String(url).includes('/v1/checkout/sessions/cs_test_metaabcdefghijklmnopqrst')) {
-      return new Response(JSON.stringify({ id: 'cs_test_metaabcdefghijklmnopqrst', status: 'complete', payment_status: 'paid', amount_total: 1900, metadata: { tier: 'deep_19', credits: '25', target: 'owner/repo', scan_type: 'actions', project_name: 'Repo Audit', audit_id: 'audit_meta' } }), { headers: { 'content-type': 'application/json' } });
+      return new Response(JSON.stringify({ id: 'cs_test_metaabcdefghijklmnopqrst', status: 'complete', payment_status: 'paid', amount_total: 1900, currency: 'usd', metadata: { tier: 'deep_19', credits: '25', target: 'owner/repo', scan_type: 'actions', project_name: 'Repo Audit', audit_id: 'audit_meta' } }), { headers: { 'content-type': 'application/json' } });
     }
     throw new Error(`unexpected fetch ${url}`);
   };
@@ -287,8 +287,8 @@ test('/api/pro/activate defaults unknown or missing tier credits to 5 and keeps 
   const envObj = env();
   globalThis.fetch = async (url) => {
     const s = String(url);
-    if (s.includes('/v1/checkout/sessions/cs_test_unknowntierabcdefghijkl')) return new Response(JSON.stringify({ id: 'cs_test_unknowntierabcdefghijkl', status: 'complete', payment_status: 'paid', amount_total: 900, metadata: { tier: 'mystery' } }), { headers: { 'content-type': 'application/json' } });
-    if (s.includes('/v1/checkout/sessions/cs_test_bundleabcdefghijklmnopqrst')) return new Response(JSON.stringify({ id: 'cs_test_bundleabcdefghijklmnopqrst', status: 'complete', payment_status: 'paid', amount_total: 4900, metadata: { tier: 'bundle_49' } }), { headers: { 'content-type': 'application/json' } });
+    if (s.includes('/v1/checkout/sessions/cs_test_unknowntierabcdefghijkl')) return new Response(JSON.stringify({ id: 'cs_test_unknowntierabcdefghijkl', status: 'complete', payment_status: 'paid', amount_total: 900, currency: 'usd', metadata: { tier: 'mystery' } }), { headers: { 'content-type': 'application/json' } });
+    if (s.includes('/v1/checkout/sessions/cs_test_bundleabcdefghijklmnopqrst')) return new Response(JSON.stringify({ id: 'cs_test_bundleabcdefghijklmnopqrst', status: 'complete', payment_status: 'paid', amount_total: 4900, currency: 'usd', metadata: { tier: 'bundle_49' } }), { headers: { 'content-type': 'application/json' } });
     throw new Error(`unexpected fetch ${url}`);
   };
   const unknownRes = await handleRequest(new Request('https://x/api/pro/activate?session_id=cs_test_unknowntierabcdefghijkl'), envObj);

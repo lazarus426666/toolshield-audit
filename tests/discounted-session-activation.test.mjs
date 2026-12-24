@@ -8,7 +8,7 @@ const list = (sessions) => new Response(JSON.stringify({ data: sessions }), { he
 
 test('reconcile activates a fully-discounted (promo) complete+paid $0 session', async () => {
   const env = makeEnv();
-  const session = { id: 'cs_test_discount100a1', status: 'complete', payment_status: 'paid', amount_total: 0, total_details: { amount_discount: 900 }, metadata: { tier: 'single_9' } };
+  const session = { id: 'cs_test_discount100a1', status: 'complete', payment_status: 'paid', amount_total: 0, currency: 'usd', total_details: { amount_discount: 900 }, metadata: { tier: 'single_9' } };
   globalThis.fetch = async (url) => {
     const href = String(url);
     if (href.startsWith('https://api.stripe.com/v1/checkout/sessions?')) return list([session]);

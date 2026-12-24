@@ -51,7 +51,7 @@ test('indexnow key file route serves text/plain key', async () => {
 test('core pages and metadata include docker additions', async () => {
   const env = makeEnv();
   let res = await handleRequest(new Request('https://x/api/health'), env);
-  assert.equal((await res.json()).version, '1.14.52');
+  assert.equal((await res.json()).version, '1.14.53');
   res = await handleRequest(new Request('https://x/docker'), env);
   assert.match(await res.text(), /docker-compose|Deep AI Audit|mode: 'docker'|mode:\"docker\"|Scan Docker/i);
   res = await handleRequest(new Request('https://x/guides/dockerfile-security'), env);
@@ -155,7 +155,7 @@ test('/api/pro/recover returns paid key and reuses existing KV record without an
   globalThis.fetch = async (url) => {
     if (String(url).includes('https://api.stripe.com/v1/checkout/sessions/cs_test_abcdefghijklmnopqrst')) {
       stripeCalls += 1;
-      return new Response(JSON.stringify({ id: 'cs_test_abcdefghijklmnopqrst', status: 'complete', payment_status: 'paid', amount_total: 900, metadata: { tier: 'single_9', credits: '5' } }), { headers: { 'content-type': 'application/json' } });
+      return new Response(JSON.stringify({ id: 'cs_test_abcdefghijklmnopqrst', status: 'complete', payment_status: 'paid', amount_total: 900, currency: 'usd', metadata: { tier: 'single_9', credits: '5' } }), { headers: { 'content-type': 'application/json' } });
     }
     throw new Error(`Unexpected fetch ${url}`);
   };
@@ -203,7 +203,7 @@ test('/api/pro/activate is idempotent and mints a stable API key', async () => {
   globalThis.fetch = async (url) => {
     if (String(url).includes('https://api.stripe.com/v1/checkout/sessions/cs_test_abcdefghijklmnopqrst')) {
       stripeCalls += 1;
-      return new Response(JSON.stringify({ id: 'cs_test_abcdefghijklmnopqrst', status: 'complete', payment_status: 'paid', amount_total: 900, metadata: { tier: 'single_9', credits: '5' } }), { headers: { 'content-type': 'application/json' } });
+      return new Response(JSON.stringify({ id: 'cs_test_abcdefghijklmnopqrst', status: 'complete', payment_status: 'paid', amount_total: 900, currency: 'usd', metadata: { tier: 'single_9', credits: '5' } }), { headers: { 'content-type': 'application/json' } });
     }
     throw new Error(`Unexpected fetch ${url}`);
   };
@@ -359,7 +359,7 @@ test('GET /api/stats returns version and public stat keys', async () => {
   const res = await handleRequest(new Request('https://x/api/stats'), env);
   const data = await res.json();
   assert.equal(res.status, 200);
-  assert.equal(data.version, '1.14.52');
+  assert.equal(data.version, '1.14.53');
   assert.equal(data.web_scans, 7);
   assert.equal(data.directory_views, 5);
   assert.equal(data.checkout_starts, 3);

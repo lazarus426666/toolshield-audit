@@ -30,7 +30,7 @@ test('claim_pro_key paid session returns api_key and writes pro_key entry', asyn
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
     assert.equal(String(url), `https://api.stripe.com/v1/checkout/sessions/${sessionId}`);
-    return new Response(JSON.stringify({ status: 'complete', payment_status: 'paid', amount_total: 900, metadata: { tier: 'single_9' } }), { headers: { 'content-type': 'application/json' } });
+    return new Response(JSON.stringify({ status: 'complete', payment_status: 'paid', amount_total: 900, currency: 'usd', metadata: { tier: 'single_9' } }), { headers: { 'content-type': 'application/json' } });
   };
   try {
     const res = await handleRequest(mcpCall(3, 'claim_pro_key', { session_id: sessionId }), env);
@@ -54,7 +54,7 @@ test('claim_pro_key is idempotent and fetches Stripe once', async () => {
   let fetchCount = 0;
   globalThis.fetch = async () => {
     fetchCount += 1;
-    return new Response(JSON.stringify({ status: 'complete', payment_status: 'paid', amount_total: 900, metadata: { tier: 'single_9' } }), { headers: { 'content-type': 'application/json' } });
+    return new Response(JSON.stringify({ status: 'complete', payment_status: 'paid', amount_total: 900, currency: 'usd', metadata: { tier: 'single_9' } }), { headers: { 'content-type': 'application/json' } });
   };
   try {
     const first = await handleRequest(mcpCall(4, 'claim_pro_key', { session_id: sessionId }), env);

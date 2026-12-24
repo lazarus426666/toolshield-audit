@@ -29,11 +29,11 @@ test('reconcile paid session activates exactly once and second run is idempotent
     const href = String(url);
     if (href.startsWith('https://api.stripe.com/v1/checkout/sessions?')) {
       listCalls += 1;
-      return stripeListResponse([{ id: 'cs_test_reconcilepaid1234', status: 'complete', payment_status: 'paid', amount_total: 900, metadata: { tier: 'single_9' } }]);
+      return stripeListResponse([{ id: 'cs_test_reconcilepaid1234', status: 'complete', payment_status: 'paid', amount_total: 900, currency: 'usd', metadata: { tier: 'single_9' } }]);
     }
     if (href.includes('/v1/checkout/sessions/cs_test_reconcilepaid1234')) {
       sessionCalls += 1;
-      return new Response(JSON.stringify({ id: 'cs_test_reconcilepaid1234', status: 'complete', payment_status: 'paid', amount_total: 900, metadata: { tier: 'single_9' } }), { headers: { 'content-type': 'application/json' } });
+      return new Response(JSON.stringify({ id: 'cs_test_reconcilepaid1234', status: 'complete', payment_status: 'paid', amount_total: 900, currency: 'usd', metadata: { tier: 'single_9' } }), { headers: { 'content-type': 'application/json' } });
     }
     throw new Error(`Unexpected fetch ${url}`);
   };
@@ -61,7 +61,7 @@ test('reconcile does not activate $0 e2e or unpaid sessions', async () => {
     const href = String(url);
     if (href.startsWith('https://api.stripe.com/v1/checkout/sessions?')) {
       return stripeListResponse([
-        { id: 'cs_test_e2ezero1234', status: 'complete', payment_status: 'paid', amount_total: 0, metadata: { tier: 'single_9' } },
+        { id: 'cs_test_e2ezero1234', status: 'complete', payment_status: 'paid', amount_total: 0, currency: 'usd', metadata: { tier: 'single_9' } },
         { id: 'cs_test_unpaidrecon1234', status: 'complete', payment_status: 'unpaid', amount_total: 900, metadata: { tier: 'single_9' } },
       ]);
     }

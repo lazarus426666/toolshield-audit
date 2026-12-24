@@ -51,6 +51,7 @@ function mockFetchForCheckoutAndActivation(expected) {
           status: 'complete',
           payment_status: 'paid',
           amount_total: expected.tier === 'deep_19' ? 1900 : expected.tier === 'bundle_49' ? 4900 : 900,
+          currency: 'usd',
           metadata: {
             audit_id: expected.auditId,
             tier: expected.tier,

@@ -54,6 +54,9 @@ function isFullyDiscountedFreeSession(session) { return (Number(session?.amount_
 function isPaidSession(session) {
   const complete = session?.status === 'complete';
   if (!complete) return false;
+  const currency = String(session?.currency ?? '').toLowerCase();
+  // Fail closed on unknown currency: missing/undefined currency is rejected.
+  if (currency !== 'usd') return false;
   const status = String(session?.payment_status || '');
   const amount = Number(session?.amount_total ?? NaN);
   if (status === 'paid') return (Number.isFinite(amount) && amount > 0) || isFullyDiscountedFreeSession(session);

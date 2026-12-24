@@ -37,6 +37,7 @@ function paidSession(overrides = {}) {
     status: 'complete',
     payment_status: 'paid',
     amount_total: 900,
+    currency: 'usd',
     metadata: { tier: 'single_9', target: 'owner/repo', scan_type: 'mcp', project_name: 'Paid Test', audit_id: 'audit_paid_test' },
     ...overrides,
   };
@@ -79,7 +80,17 @@ test('(c) buildPaidRecordFromSession rejects an open session', async () => {
   } finally { mock.restore(); }
 });
 
-test('(d) buildPaidRecordFromSession rejects an unpaid session', async () => {
+test('(d) buildPaidRecordFromSession rejects a non-USD session', async () => {
+  const session = paidSession({ currency: 'eur' });
+  const mock = mockStripeSession(session);
+  try {
+    assert.equal(await buildPaidRecordFromSession(session.id, makeEnv()), null);
+    const res = await handleRequest(new Request(`https://x/api/pro/activate?session_id=${session.id}`), makeEnv());
+    assert.equal(res.status, 402);
+  } finally { mock.restore(); }
+});
+
+test('(e) buildPaidRecordFromSession rejects an unpaid session', async () => {
   const session = paidSession({ payment_status: 'unpaid' });
   const mock = mockStripeSession(session);
   try {
@@ -87,7 +98,7 @@ test('(d) buildPaidRecordFromSession rejects an unpaid session', async () => {
   } finally { mock.restore(); }
 });
 
-test('(e) ensurePaidApiKey increments pro_activations exactly once for a session', async () => {
+test('(f) ensurePaidApiKey increments pro_activations exactly once for a session', async () => {
   const env = makeEnv();
   const session = paidSession();
   const mock = mockStripeSession(session);
@@ -105,7 +116,7 @@ test('(e) ensurePaidApiKey increments pro_activations exactly once for a session
   } finally { mock.restore(); }
 });
 
-test('(f) /api/pro/activate returns HTTP 402 for a $0 session', async () => {
+test('(g) /api/pro/activate returns HTTP 402 for a $0 session', async () => {
   const env = makeEnv();
   const session = paidSession({ amount_total: 0 });
   const mock = mockStripeSession(session);
