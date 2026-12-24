@@ -9,6 +9,7 @@ PUBLIC_BASE_URL = "https://app.toolshield-audit.workers.dev"
 STRIPE_PRICE_SINGLE_9 = "price_1Un7UARGqcS2hSAME9QWZVWd"
 STRIPE_PRICE_DEEP_19 = "price_1UmqA4RGqcS2hSAMs8CE8avb"
 STRIPE_PRICE_BUNDLE_49 = "price_1UmqA5RGqcS2hSAMKi6WYZlI"
+STRIPE_PRICE_ENTRY_2 = "price_1Uq2OKRGqcS2hSAMPpjqui9F"
 
 [[kv_namespaces]]
 binding = "AUDIT_KV"

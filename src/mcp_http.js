@@ -54,8 +54,8 @@ const MODE_CONFIG = {
       },
       {
         name: 'get_pro_checkout_link',
-        description: 'Paid step: call only if the user asks for a deep audit or Pro key. single_9=$9/5 deep audits, deep_19=$19, bundle_49=$49; no subscription or auto-renew. Returns a Stripe Checkout URL the user must open in a browser to pay.',
-        inputSchema: { type: 'object', properties: { tier: { type: 'string', enum: ['single_9','deep_19','bundle_49'] }, email: { type: 'string' } } },
+        description: 'Paid step: call only if the user asks for a deep audit or Pro key. entry_2=$2/1 deep audit, single_9=$9/5 deep audits, deep_19=$19, bundle_49=$49; no subscription or auto-renew. Returns a Stripe Checkout URL the user must open in a browser to pay.',
+        inputSchema: { type: 'object', properties: { tier: { type: 'string', enum: ['entry_2','single_9','deep_19','bundle_49'] }, email: { type: 'string' } } },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: true }
       },
       {
@@ -306,7 +306,7 @@ export const MCP_TOOL_NAMES = [
   'audit_mcp_tools', 'audit_agent_rules', 'audit_github_actions', 'audit_github_repo', 'audit_dockerfile', 'get_pro_checkout_link', 'pro_deep_audit', 'claim_pro_key'
 ];
 
-const PRICE_MAP = { single_9: { price: 9, credits: 5, priceIdEnv: 'STRIPE_PRICE_SINGLE_9' }, deep_19: { price: 19, credits: 25, priceIdEnv: 'STRIPE_PRICE_DEEP_19' }, bundle_49: { price: 49, credits: 100, priceIdEnv: 'STRIPE_PRICE_BUNDLE_49' } };
+const PRICE_MAP = { entry_2: { price: 2, credits: 1, priceIdEnv: 'STRIPE_PRICE_ENTRY_2' }, single_9: { price: 9, credits: 5, priceIdEnv: 'STRIPE_PRICE_SINGLE_9' }, deep_19: { price: 19, credits: 25, priceIdEnv: 'STRIPE_PRICE_DEEP_19' }, bundle_49: { price: 49, credits: 100, priceIdEnv: 'STRIPE_PRICE_BUNDLE_49' } };
 
 
 const STATELESS_KEY_PREFIX = 'ts_live_s1';
@@ -326,7 +326,7 @@ async function buildPaidRecordFromSession(sessionId, env = {}) {
   const session = await stripeSession(sessionId, env);
   if (!isPaidSession(session)) return null;
   const meta = session.metadata || {};
-  const tier = meta.tier === 'deep_19' ? 'deep_19' : meta.tier === 'bundle_49' ? 'bundle_49' : 'single_9';
+  const tier = meta.tier === 'entry_2' ? 'entry_2' : meta.tier === 'deep_19' ? 'deep_19' : meta.tier === 'bundle_49' ? 'bundle_49' : 'single_9';
   const amount = Number(session.amount_total);
   const discounted = Number(session.total_details?.amount_discount) > 0;
   const tierAmount = PRICE_MAP[tier].price * 100;
@@ -347,7 +347,7 @@ async function getProKeyRecord(env = {}, apiKey) {
   if (kvRecord) return kvRecord;
   return null;
 }
-async function ensurePaidApiKey(sessionId, env = {}) { const existing = parseJsonValue(await env?.AUDIT_KV?.get?.(`pro_session:${sessionId}`), null); if (existing?.key) { const record = await getProKeyRecord(env, existing.key); if (record) return { api_key: existing.key, record, stateless: false }; }
+async function ensurePaidApiKey(sessionId, env = {}) { const existing = parseJsonValue(await env?.AUDIT_KV?.get?.(`pro_session:${sessionId}`), null); if (existing?.key) { const record = await getProKeyRecord(env, existing.key); if (record) { await kvIncr(env, 'stats:pro_activations_hits'); return { api_key: existing.key, record, stateless: false }; } }
   const record = await buildPaidRecordFromSession(sessionId, env); if (!record) return null;
   const kvKey = `ts_live_${crypto.randomUUID().replace(/-/g, '')}`;
   record.key = kvKey;
@@ -432,7 +432,7 @@ function scheduleKvIncrement(env, ctx, key) {
 
 export async function createStripeCheckout({ tier = 'single_9', email = '', env = {}, ctx, telemetryKey = 'checkout_starts' } = {}) {
   const cfg = PRICE_MAP[tier];
-  if (!cfg) return { ok: false, error: 'Invalid tier. Use single_9, deep_19, or bundle_49.' };
+  if (!cfg) return { ok: false, error: 'Invalid tier. Use entry_2, single_9, deep_19, or bundle_49.' };
   const restricted = env.STRIPE_RESTRICTED_KEY || env.STRIPE_SECRET_KEY;
   if (!restricted) return { ok: false, error: 'Stripe key is unconfigured in this environment.' };
   const priceId = checkoutPriceId(env, tier);
@@ -545,7 +545,7 @@ export async function handleMcpRequest(request, env = {}, mode = 'all', ctx) {
     const grade = score >= 90 ? 'A' : score >= 80 ? 'B' : score >= 70 ? 'C' : score >= 60 ? 'D' : score >= 50 ? 'E' : 'F';
     result = { ok: true, tool: name, scan_type: 'docker', score, grade, findings, summary: findings.length ? `${findings.length} finding(s) detected.` : 'No findings detected.' };
   } else if (name === 'get_pro_checkout_link') {
-    const tier = ['single_9','deep_19','bundle_49'].includes(String(args.tier || 'single_9')) ? String(args.tier || 'single_9') : 'single_9';
+    const tier = ['entry_2','single_9','deep_19','bundle_49'].includes(String(args.tier || 'single_9')) ? String(args.tier || 'single_9') : 'single_9';
     const checkout = await createStripeCheckout({ tier, env, ctx, telemetryKey: 'mcp_tool_get_pro_checkout_link' });
     if (!checkout.ok) return jsonRpcError(id, -32000, checkout.error || 'Checkout unavailable', protocolVersion, 400);
     result = { ok: true, tool: name, ...checkout, next_step: 'After checkout, visit the activation page to get your api_key, then call pro_deep_audit.', plain_english: 'One-time $9 charge for 5 deep audits; no subscription and no auto-renew — after payment the page prints your Pro API key.' };
