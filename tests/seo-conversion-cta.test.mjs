@@ -42,3 +42,12 @@ test('homepage shows copy-ready MCP setup without replacing the existing scan CT
   assert.match(html, /href="\/pricing">\$2 one-time audit report — no subscription<\/a>/);
   assert.match(html, /href="#pro"[^>]*>Scan my repo — \$9 full report<\/a>/);
 });
+
+test('/docs shows the copy-ready Claude Code quickstart and one-time price', async () => {
+  const html = await render('/docs');
+  const setup = html.match(/<section aria-labelledby="mcp-setup-heading">([\s\S]*?)<\/section>/);
+  assert.ok(setup);
+  assert.ok(setup[1].includes('<h2 id="mcp-setup-heading">Quickstart</h2>'));
+  assert.ok(setup[1].includes(`<code>claude mcp add --transport http toolshield-audit ${APP_URL}/mcp</code>`));
+  assert.ok(setup[1].includes('Free scans, no API key. Pro audit reports are $2 one-time.'));
+});
