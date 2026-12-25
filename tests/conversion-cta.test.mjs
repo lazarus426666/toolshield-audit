@@ -36,6 +36,25 @@ test('hero keeps the free scan first, highlights the $2 offer, and keeps the $9 
   assert.match(match[1], /^<a class="cta" href="#free-scan" aria-label="Run the free MCP config security scan">Run the free scan — no signup needed<\/a><a class="cta" href="\/pricing">\$2 one-time audit report — no subscription<\/a><a class="secondary" href="#pro" aria-label="Scan my repo — \$9 full security report">Scan my repo — \$9 full report<\/a>/);
 });
 
+test('/pricing shows a copy-ready MCP quickstart without replacing the $2 CTA', async () => {
+  const response = await handleRequest(new Request('https://example.com/pricing'));
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  const quickstart = html.match(/<section class="panel" aria-labelledby="mcp-setup-heading">([\s\S]*?)<\/section>/);
+  assert.ok(quickstart);
+  assert.match(quickstart[1], /Use with Claude Code \/ any MCP client/);
+  assert.match(quickstart[1], /Free scans, no API key/);
+  const url = 'https://app.toolshield-audit.workers.dev/mcp';
+  const snippets = [...quickstart[1].matchAll(/<pre class="mono"><code>([\s\S]*?)<\/code><\/pre>/g)];
+  assert.equal(snippets.length, 2);
+  assert.equal(snippets[0][1], `claude mcp add --transport http toolshield-audit ${url}`);
+  assert.deepEqual(JSON.parse(snippets[1][1]), {
+    mcpServers: { 'toolshield-audit': { type: 'http', url } },
+  });
+  assert.match(html, /data-tier="entry_2"[^>]*>Get 1 Pro audit — \$2 one-time, instant access<\/button>/);
+  assert.ok(renderHomePage('https://example.com').includes(snippets[0][0]));
+});
+
 test('allow_promotion_codes is gated by env.ALLOW_PROMOTION_CODES', async () => {
   const calls = [];
   globalThis.fetch = async (url, init = {}) => {

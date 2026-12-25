@@ -1,4 +1,4 @@
-import { renderHomePage, renderReportPage, renderRulesPage, renderGuidePage, renderDockerPage, renderActionsPage, renderDemoPage, renderSampleReportPage, layout, pricingCard, checkoutScript } from './ui.js';
+import { renderHomePage, renderMcpQuickstart, renderReportPage, renderRulesPage, renderGuidePage, renderDockerPage, renderActionsPage, renderDemoPage, renderSampleReportPage, layout, pricingCard, checkoutScript } from './ui.js';
 import { ROUTES as SEO_ROUTES } from './seo_pages.js';
 import { renderDirectoryPage, DIRECTORY_REPOS, findDirectoryAudit, getDirectoryApiPayload } from './directory.js';
 import { scanInput, toMarkdown, toSarif } from './scanner.js';
@@ -66,7 +66,7 @@ function renderPricingPage(origin) {
     const ctaLabel = primary ? `Get 1 Pro audit — ${t.price} one-time, instant access` : undefined;
     return `<div><div><strong>${t.audits}</strong></div>${pricingCard(t.title, t.price, t.tier, 'mcp', '', { primary, ctaLabel })}</div>`;
   }).join('');
-  return renderStaticPage(origin, '/pricing', 'MCP Security Audit Pricing', 'Compare ToolShield Audit pricing for free scans and paid MCP security audit credits with instant remediation packs.', `<div class="panel"><h1>MCP Security Audit Pricing</h1><p><a href="/#free-scan">Free scan</a> · <a href="/#pricing">Homepage pricing section</a></p><div class="cards">${cards}</div><div class="panel"><h2>Before you buy</h2><p>Each paid audit returns a deterministic findings report for the submitted MCP endpoint or config, delivered on the page immediately after payment completes.</p><p><a href="/sample-report">View a sample report</a> · <a href="/docs">Read the docs</a></p><p>Want to evaluate first? Run the free live scan on the <a href="/">homepage</a>.</p><p><a href="/directory">Browse the directory</a></p></div></div>${checkoutScript('mcp')}`);
+  return renderStaticPage(origin, '/pricing', 'MCP Security Audit Pricing', 'Compare ToolShield Audit pricing for free scans and paid MCP security audit credits with instant remediation packs.', `<div class="panel"><h1>MCP Security Audit Pricing</h1><p><a href="/#free-scan">Free scan</a> · <a href="/#pricing">Homepage pricing section</a></p><div class="cards">${cards}</div><div class="panel"><h2>Before you buy</h2><p>Each paid audit returns a deterministic findings report for the submitted MCP endpoint or config, delivered on the page immediately after payment completes.</p><p><a href="/sample-report">View a sample report</a> · <a href="/docs">Read the docs</a></p><p>Want to evaluate first? Run the free live scan on the <a href="/">homepage</a>.</p><p><a href="/directory">Browse the directory</a></p></div>${renderMcpQuickstart({ pricing: true })}</div>${checkoutScript('mcp')}`);
 }
 
 function renderAboutPage(origin) {
