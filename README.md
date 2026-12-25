@@ -95,7 +95,7 @@ Try the [hosted AI rules scanner](https://app.toolshield-audit.workers.dev/rules
 
 ## Pro CI/CD API Keys
 
-**Pro audit from $9** — 5 audits: [Buy $9](https://buy.stripe.com/14A7sN1Qu3zTfQkdxfa7C0a) · 25 audits: [Buy $19](https://buy.stripe.com/6oU7sN0Mq2vP5bG8cVa7C0b) · 100 audits: [Buy $49](https://buy.stripe.com/bJe4gB66K6M5eMgeBja7C0c)
+**Pro audits from $2** (1, 5, 25, or 100 one-time audit credits — no subscription): [View pricing & checkout](https://app.toolshield-audit.workers.dev/pricing)
 
 Paid Pro checkout uses `POST /api/checkout` with `tier: "single_9"`, `tier: "deep_19"`, or `tier: "bundle_49"` to buy a Pro API key.
 

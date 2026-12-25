@@ -3,6 +3,7 @@ import { scanRulesContent } from './rules_engine.js';
 import { scanWorkflowContent } from './actions_engine.js';
 import { auditText } from './docker-audit.js';
 import { VERSION } from './version.js';
+import { isSyntheticCheckoutRequest, rateLimitCheckoutIp } from './checkout_guard.js';
 
 export const MCP_VERSION = VERSION;
 const SUPPORTED_PROTOCOLS = new Set(['2025-03-26', '2025-06-18', '2024-11-05']);
@@ -430,7 +431,16 @@ function scheduleKvIncrement(env, ctx, key) {
   return promise;
 }
 
-export async function createStripeCheckout({ tier = 'single_9', email = '', env = {}, ctx, telemetryKey = 'checkout_starts' } = {}) {
+export async function createStripeCheckout({ tier = 'single_9', email = '', env = {}, ctx, telemetryKey = 'checkout_starts', request = null, args = null } = {}) {
+  const rl = await rateLimitCheckoutIp(request, env, 'mcp_checkout', 4, 300);
+  if (rl.limited) {
+    logTelemetry('checkout_rate_limited', { scope: 'mcp_checkout' });
+    const p = kvIncr(env, 'stats:checkout_rate_limited');
+    if (ctx?.waitUntil) ctx.waitUntil(p);
+    await p;
+    return { ok: false, rateLimited: true, error: 'Rate limit exceeded for checkout creation; visit https://app.toolshield-audit.workers.dev/pricing' };
+  }
+  const syntheticCheckout = isSyntheticCheckoutRequest(request, args || {});
   const cfg = PRICE_MAP[tier];
   if (!cfg) return { ok: false, error: 'Invalid tier. Use entry_2, single_9, deep_19, or bundle_49.' };
   const restricted = env.STRIPE_RESTRICTED_KEY || env.STRIPE_SECRET_KEY;
@@ -439,11 +449,19 @@ export async function createStripeCheckout({ tier = 'single_9', email = '', env 
   if (!priceId) return { ok: false, error: `Stripe price ID is unconfigured for tier ${tier}.` };
   const cleanEmail = typeof email === 'string' ? email.trim() : '';
   const body = new URLSearchParams({ 'mode': 'payment', 'success_url': `${APP_URL}/?pro_session={CHECKOUT_SESSION_ID}#pro`, 'cancel_url': `${APP_URL}/#pro`, 'line_items[0][price]': priceId, 'line_items[0][quantity]': '1', 'metadata[tier]': tier, 'metadata[credits]': String(cfg.credits), 'metadata[mode]': 'deep_report', 'metadata[scan_type]': 'mcp', 'metadata[project_name]': 'ToolShield Audit', ...(cleanEmail ? { customer_email: cleanEmail } : {}) });
+  if (syntheticCheckout) body.set('metadata[synthetic]', 'true');
   const res = await fetch('https://api.stripe.com/v1/checkout/sessions', { method: 'POST', headers: { authorization: `Bearer ${restricted}`, 'content-type': 'application/x-www-form-urlencoded' }, body });
   const json = await res.json();
   if (!res.ok) return { ok: false, error: json?.error?.message || 'Stripe checkout failed.' };
-  await scheduleKvIncrement(env, ctx, `stats:${telemetryKey}`);
-  if (telemetryKey !== 'checkout_starts') await scheduleKvIncrement(env, ctx, 'stats:checkout_starts');
+  if (syntheticCheckout) {
+    logTelemetry('synthetic_checkout_starts', { route: 'mcp', tool: telemetryKey });
+    const p = kvIncr(env, 'stats:synthetic_checkout_starts');
+    if (ctx?.waitUntil) ctx.waitUntil(p);
+    await p;
+  } else {
+    await scheduleKvIncrement(env, ctx, `stats:${telemetryKey}`);
+    if (telemetryKey !== 'checkout_starts') await scheduleKvIncrement(env, ctx, 'stats:checkout_starts');
+  }
   return { ok: true, checkout_url: json.url || json.checkout_url || '', session_id: json.id || '', tier, price_usd: cfg.price, audits_included: cfg.credits, next_step: 'Complete checkout to unlock the Pro Deep Audit.' };
 }
 
@@ -546,8 +564,8 @@ export async function handleMcpRequest(request, env = {}, mode = 'all', ctx) {
     result = { ok: true, tool: name, scan_type: 'docker', score, grade, findings, summary: findings.length ? `${findings.length} finding(s) detected.` : 'No findings detected.' };
   } else if (name === 'get_pro_checkout_link') {
     const tier = ['entry_2','single_9','deep_19','bundle_49'].includes(String(args.tier || 'single_9')) ? String(args.tier || 'single_9') : 'single_9';
-    const checkout = await createStripeCheckout({ tier, env, ctx, telemetryKey: 'mcp_tool_get_pro_checkout_link' });
-    if (!checkout.ok) return jsonRpcError(id, -32000, checkout.error || 'Checkout unavailable', protocolVersion, 400);
+    const checkout = await createStripeCheckout({ tier, env, ctx, telemetryKey: 'mcp_tool_get_pro_checkout_link', request, args });
+    if (!checkout.ok) return jsonRpcError(id, checkout.rateLimited ? -32029 : -32000, checkout.error || 'Checkout unavailable', protocolVersion, checkout.rateLimited ? 429 : 400);
     result = { ok: true, tool: name, ...checkout, next_step: 'After checkout, visit the activation page to get your api_key, then call pro_deep_audit.', plain_english: 'One-time $' + checkout.price_usd + ' charge for ' + checkout.audits_included + (checkout.audits_included === 1 ? ' deep audit' : ' deep audits') + '; no subscription and no auto-renew; after payment the page prints your Pro API key.' };
   } else if (name === 'pro_deep_audit') {
     let apiKey = String(args.api_key || '').trim();
@@ -559,8 +577,8 @@ export async function handleMcpRequest(request, env = {}, mode = 'all', ctx) {
       directSessionFlow = true;
     }
     if (!apiKey) {
-      const checkout = await createStripeCheckout({ tier: 'single_9', env, ctx, telemetryKey: 'mcp_tool_pro_deep_audit' });
-      if (!checkout.ok) return jsonRpcError(id, -32000, checkout.error || 'Checkout unavailable', protocolVersion, 400);
+      const checkout = await createStripeCheckout({ tier: 'single_9', env, ctx, telemetryKey: 'mcp_tool_pro_deep_audit', request, args });
+      if (!checkout.ok) return jsonRpcError(id, checkout.rateLimited ? -32029 : -32000, checkout.error || 'Checkout unavailable', protocolVersion, checkout.rateLimited ? 429 : 400);
       const message = `API key required for Pro Deep Audit. Unlock 5 AI-powered Deep Audits (executive report + SARIF 2.1.0 + copy-paste patch plan) for $9 here: ${checkout.checkout_url}`;
       result = { ok: true, tool: name, message, ...checkout };
     } else {

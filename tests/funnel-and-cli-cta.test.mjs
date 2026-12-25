@@ -41,7 +41,7 @@ test('funnel endpoint auth and success cases', async () => {
   res = await handleRequest(new Request('https://x/api/pro/funnel?key=secret123'), env);
   const data = await res.json();
   assert.equal(res.status, 200);
-  assert.deepEqual(data, { ok: true, counters: { checkout_return: 2, activate_ok: 0, activate_unpaid: 0, recover_ok: 0, recover_unpaid: 0, webhook_activate: 0, reconcile_activate: 0, credit_restore_failed: 0 }, stats: { homepage_views: 0, report_views: 0, leads: 0, pro_activations: 0, checkout_starts: 0, scans: 0, free_scans: 0 } });
+  assert.deepEqual(data, { ok: true, counters: { checkout_return: 2, activate_ok: 0, activate_unpaid: 0, recover_ok: 0, recover_unpaid: 0, webhook_activate: 0, reconcile_activate: 0, credit_restore_failed: 0 }, stats: { homepage_views: 0, report_views: 0, leads: 0, pro_activations: 0, checkout_starts: 0, synthetic_checkout_starts: 0, synthetic_checkouts: 0, checkout_rate_limited: 0, scans: 0, free_scans: 0 } });
 });
 
 test('funnel endpoint returns stats block and new reconcile counters', async () => {
@@ -57,7 +57,7 @@ test('funnel endpoint returns stats block and new reconcile counters', async () 
   const data = await res.json();
   assert.equal(data.counters.reconcile_activate, 4);
   assert.equal(data.counters.credit_restore_failed, 1);
-  assert.deepEqual(data.stats, { homepage_views: 9, report_views: 0, leads: 0, pro_activations: 0, checkout_starts: 0, scans: 7, free_scans: 3 });
+  assert.deepEqual(data.stats, { homepage_views: 9, report_views: 0, leads: 0, pro_activations: 0, checkout_starts: 0, synthetic_checkout_starts: 0, synthetic_checkouts: 0, checkout_rate_limited: 0, scans: 7, free_scans: 3 });
 });
 
 test('ui pricing handler includes captured email in checkout payload and network error alert', () => {
