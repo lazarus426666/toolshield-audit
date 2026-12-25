@@ -62,7 +62,7 @@ function renderPricingPage(origin) {
     { title: 'Bundle Pack', price: '$49', audits: '100 audits', tier: 'bundle_49' },
   ];
   const cards = tiers.map((t) => `<div><div><strong>${t.audits}</strong></div>${pricingCard(t.title, t.price, t.tier, 'mcp')}</div>`).join('');
-  return renderStaticPage(origin, '/pricing', 'MCP Security Audit Pricing', 'Compare ToolShield Audit pricing for free scans and paid MCP security audit credits with instant remediation packs.', `<div class="panel"><h1>MCP Security Audit Pricing</h1><p><a href="/#free-scan">Free scan</a> · <a href="/#pricing">Homepage pricing section</a></p><div class="cards">${cards}</div></div>${checkoutScript('mcp')}`);
+  return renderStaticPage(origin, '/pricing', 'MCP Security Audit Pricing', 'Compare ToolShield Audit pricing for free scans and paid MCP security audit credits with instant remediation packs.', `<div class="panel"><h1>MCP Security Audit Pricing</h1><p><a href="/#free-scan">Free scan</a> · <a href="/#pricing">Homepage pricing section</a></p><div class="cards">${cards}</div><div class="panel"><h2>Before you buy</h2><p>Each paid audit returns a deterministic findings report for the submitted MCP endpoint or config, delivered on the page immediately after payment completes.</p><p><a href="/sample-report">View a sample report</a> · <a href="/docs">Read the docs</a></p><p>Want to evaluate first? Run the free live scan on the <a href="/">homepage</a>.</p><p><a href="/directory">Browse the directory</a></p></div></div>${checkoutScript('mcp')}`);
 }
 
 function renderAboutPage(origin) {
