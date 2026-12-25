@@ -29,11 +29,11 @@ test('hero free scan link appears before the paid $9 CTA', () => {
   assert.ok(freeIndex < paidIndex);
 });
 
-test('hero free scan link is first inside actions and paid $9 CTA uses secondary class', () => {
+test('hero keeps the free scan first, highlights the $2 offer, and keeps the $9 CTA secondary', () => {
   const html = renderHomePage('https://example.com');
   const match = html.match(/<div class="actions">([\s\S]*?)<\/div><ul>/);
   assert.ok(match);
-  assert.match(match[1], /^<a class="cta" href="#free-scan" aria-label="Run the free MCP config security scan">Run the free scan — no signup needed<\/a><a class="secondary" href="#pro" aria-label="Scan my repo — \$9 full security report">Scan my repo — \$9 full report<\/a>/);
+  assert.match(match[1], /^<a class="cta" href="#free-scan" aria-label="Run the free MCP config security scan">Run the free scan — no signup needed<\/a><a class="cta" href="\/pricing">\$2 one-time audit report — no subscription<\/a><a class="secondary" href="#pro" aria-label="Scan my repo — \$9 full security report">Scan my repo — \$9 full report<\/a>/);
 });
 
 test('allow_promotion_codes is gated by env.ALLOW_PROMOTION_CODES', async () => {

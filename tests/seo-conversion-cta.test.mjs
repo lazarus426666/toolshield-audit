@@ -20,7 +20,7 @@ test('/pricing renders all tiers, prices, and wired checkout CTA markup', async 
   for (const token of ['entry_2', 'single_9', 'deep_19', 'bundle_49', '$2', '$9', '$19', '$49']) {
     assert.ok(html.includes(token), `pricing should include ${token}`);
   }
-  assert.match(html, /checkout-btn/);
+  assert.match(html, /<button class="cta checkout-btn" aria-label="Get 1 Pro audit — \$2 one-time, instant access" data-tier="entry_2" data-scan-type="mcp" data-target="">Get 1 Pro audit — \$2 one-time, instant access<\/button>/);
   assert.match(html, /tsCheckoutClick/);
 });
 
