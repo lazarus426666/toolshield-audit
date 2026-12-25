@@ -29,3 +29,16 @@ test('homepage links to /pricing and /guides/mcp-tool-poisoning', async () => {
   assert.match(html, /href="\/pricing"/);
   assert.match(html, /href="\/guides\/mcp-tool-poisoning"/);
 });
+
+test('homepage shows copy-ready MCP setup without replacing the existing scan CTAs', async () => {
+  const html = await render('/');
+  const setup = html.match(/<section aria-labelledby="mcp-setup-heading">([\s\S]*?)<\/section>/);
+  assert.ok(setup);
+  assert.match(setup[1], /<h2 id="mcp-setup-heading">Use with Claude Code \/ any MCP client<\/h2>/);
+  assert.ok(setup[1].includes(`<code>claude mcp add --transport http toolshield-audit ${APP_URL}/mcp</code>`));
+  assert.match(setup[1], /Free scans, no API key/);
+  assert.ok(html.includes(`<p>${APP_URL}/mcp</p>`));
+  assert.match(html, /href="#free-scan"[^>]*>Run the free scan — no signup needed<\/a>/);
+  assert.match(html, /href="\/pricing">\$2 one-time audit report — no subscription<\/a>/);
+  assert.match(html, /href="#pro"[^>]*>Scan my repo — \$9 full report<\/a>/);
+});
