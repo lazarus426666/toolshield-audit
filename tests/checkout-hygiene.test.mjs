@@ -17,7 +17,7 @@ function createKv() {
 function makeEnv(extra = {}) {
   return {
     AUDIT_KV: createKv(),
-    STRIPE_RESTRICTED_KEY: 'rk_test_dummy_123456',
+    STRIPE_RESTRICTED_KEY: 'test-key',
     STRIPE_PRICE_ENTRY_2: 'price_entry_2',
     STRIPE_PRICE_SINGLE_9: 'price_single_9',
     STRIPE_PRICE_DEEP_19: 'price_deep_19',
