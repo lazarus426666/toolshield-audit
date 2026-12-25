@@ -354,6 +354,7 @@ test('GET /api/stats returns version and public stat keys', async () => {
   const env = makeEnv();
   await env.AUDIT_KV.put('stats:web_scans', '7');
   await env.AUDIT_KV.put('stats:directory_views', '5');
+  await env.AUDIT_KV.put('stats:page_views', '11');
   await env.AUDIT_KV.put('stats:checkout_starts', '3');
   await env.AUDIT_KV.put('stats:mcp_calls', '2');
   const res = await handleRequest(new Request('https://x/api/stats'), env);
@@ -362,6 +363,7 @@ test('GET /api/stats returns version and public stat keys', async () => {
   assert.equal(data.version, '1.14.53');
   assert.equal(data.web_scans, 7);
   assert.equal(data.directory_views, 5);
+  assert.equal(data.page_views, 11);
   assert.equal(data.checkout_starts, 3);
   assert.equal(data.mcp_calls, 2);
 });
@@ -454,4 +456,41 @@ test('/audit owner/repo renders escaped repo audit page', async () => {
   assert.match(body, /ToolShield Audit report for octo-cat\/repo\.name/);
   assert.match(body, /\/badge\/repo\/octo-cat\/repo\.name\.svg/);
   assert.match(body, /action="\/api\/scan-repo"/);
+});
+
+
+test('GET HTML page increments page_views once', async () => {
+  const env = makeEnv();
+  const pending = []; const ctx = { waitUntil: (promise) => { pending.push(promise); } };
+  const res = await handleRequest(new Request('https://x/about'), env, ctx);
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type') || '', /text\/html/);
+  await Promise.all(pending);
+  assert.equal(await env.AUDIT_KV.get('stats:page_views'), '1');
+});
+
+test('GET /api/* does not increment page_views', async () => {
+  const env = makeEnv();
+  const pending = []; const ctx = { waitUntil: (promise) => { pending.push(promise); } };
+  let res = await handleRequest(new Request('https://x/api/stats'), env, ctx);
+  assert.equal(res.status, 200);
+  res = await handleRequest(new Request('https://x/api/health'), env, ctx);
+  assert.equal(res.status, 200);
+  await Promise.all(pending);
+  assert.equal(await env.AUDIT_KV.get('stats:page_views'), null);
+});
+
+test('static asset requests do not increment page_views', async () => {
+  const env = makeEnv();
+  const pending = []; const ctx = { waitUntil: (promise) => { pending.push(promise); } };
+  let res = await handleRequest(new Request('https://x/rules.json'), env, ctx);
+  assert.equal(res.status, 200);
+  res = await handleRequest(new Request('https://x/llms.txt'), env, ctx);
+  assert.equal(res.status, 200);
+  res = await handleRequest(new Request('https://x/sitemap.xml'), env, ctx);
+  assert.equal(res.status, 200);
+  res = await handleRequest(new Request('https://x/robots.txt'), env, ctx);
+  assert.equal(res.status, 200);
+  await Promise.all(pending);
+  assert.equal(await env.AUDIT_KV.get('stats:page_views'), null);
 });
