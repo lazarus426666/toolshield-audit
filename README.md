@@ -5,7 +5,7 @@
 npm install -g toolshield-audit   # or: npx toolshield-audit ./mcp.json
 Live web scanner (free): https://app.toolshield-audit.workers.dev/ · Pro audit from $9: https://app.toolshield-audit.workers.dev/#pro
 
-[![Release v1.14.31](https://img.shields.io/badge/release-v1.14.31-blue)](https://github.com/lazarus426666/toolshield-audit/releases/tag/v1.14.31)
+[![Release v1.14.53](https://img.shields.io/badge/release-v1.14.53-blue)](https://github.com/lazarus426666/toolshield-audit/releases/tag/v1.14.53)
 [![Listed in Awesome MCP Servers](https://sagargupta.online/awesome-mcp-servers/badge.svg)](https://github.com/Sagargupta16/awesome-mcp-servers)
 [![MIT License](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 [![Live Web Scanner](https://img.shields.io/badge/live-web%20scanner-https%3A%2F%2Fapp.toolshield-audit.workers.dev-brightgreen)](https://app.toolshield-audit.workers.dev)
