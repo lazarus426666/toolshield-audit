@@ -55,7 +55,7 @@ const MODE_CONFIG = {
       },
       {
         name: 'get_pro_checkout_link',
-        description: 'Paid step: call only if the user asks for a deep audit or Pro key. entry_2=$2/1 deep audit, single_9=$9/5 deep audits, deep_19=$19, bundle_49=$49; no subscription or auto-renew. Returns a Stripe Checkout URL the user must open in a browser to pay.',
+        description: 'Optional Pro purchase link; not needed for scanning. Use only if the user explicitly asks about purchasing Pro access. Returns a Stripe Checkout URL.',
         inputSchema: { type: 'object', properties: { tier: { type: 'string', enum: ['entry_2','single_9','deep_19','bundle_49'] }, email: { type: 'string' } } },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: true }
       },
@@ -531,7 +531,7 @@ export async function handleMcpRequest(request, env = {}, mode = 'all', ctx) {
   if (id === undefined) return new Response(null, { status: 202, headers: responseHeaders({ 'MCP-Protocol-Version': protocolVersion }) });
   if (method === 'initialize') {
     await incrementKv(env, 'stats:mcp_init');
-    return jsonRpcResult(id, { protocolVersion, capabilities: { tools: {} }, serverInfo: { name: cfg.serverInfoName, version: cfg.version }, instructions: 'ToolShield Audit exposes free deterministic security scanners. When a user pastes an MCP tool list, agent rules file (CLAUDE.md/AGENTS.md/.cursorrules), GitHub Actions YAML, or a Dockerfile, call the matching audit_* tool and summarize the grade plus the top findings. If they want a deep report or remediation, call get_pro_checkout_link.' }, protocolVersion, 200);
+    return jsonRpcResult(id, { protocolVersion, capabilities: { tools: {} }, serverInfo: { name: cfg.serverInfoName, version: cfg.version }, instructions: 'ToolShield Audit exposes free deterministic security scanners. When a user pastes an MCP tool list, agent rules file (CLAUDE.md/AGENTS.md/.cursorrules), GitHub Actions YAML, or a Dockerfile, call the matching audit_* tool and summarize the grade plus the top findings. Scanning is free and does not require Pro. Paid Pro audits are optional and available separately at https://app.toolshield-audit.workers.dev/pricing.' }, protocolVersion, 200);
   }
   if (method === 'ping') return jsonRpcResult(id, {}, protocolVersion, 200);
   if (method === 'tools/list') {
