@@ -28,14 +28,19 @@ function extractActivateScript(html) {
   return html.slice(start + '<script>'.length, end);
 }
 
-function makeEnv({ fetchImpl }) {
-  const el = () => ({
-    textContent: '',
-    innerHTML: '',
-    value: '',
-    style: { display: '' },
-    addEventListener: () => {},
-  });
+function makeEnv({ fetchImpl, storageDisabled = false, session = PRO_SESSION }) {
+  const el = () => {
+    const listeners = {};
+    return {
+      textContent: '',
+      innerHTML: '',
+      value: '',
+      style: { display: '' },
+      classList: { add: () => {} },
+      addEventListener: (type, handler) => { listeners[type] = handler; },
+      click: () => listeners.click(),
+    };
+  };
   const ids = [
     'proKeyValue', 'proMeta', 'proActivation', 'proVerified', 'proRecoverSession',
     'proRecoverStatus', 'recoverProKey', 'copyProKey', 'proTarget', 'proAuditStatus',
@@ -45,13 +50,18 @@ function makeEnv({ fetchImpl }) {
   stubs.proVerified.style.display = 'none';
 
   const store = new Map();
-  const localStorage = {
+  const unavailable = () => { throw new Error('storage disabled'); };
+  const localStorage = storageDisabled ? {
+    getItem: unavailable,
+    setItem: unavailable,
+    removeItem: unavailable,
+  } : {
     getItem: (k) => (store.has(k) ? store.get(k) : null),
     setItem: (k, v) => store.set(k, String(v)),
     removeItem: (k) => store.delete(k),
   };
 
-  const location = { href: `https://app.example/?pro_session=${PRO_SESSION}#pro`, hash: '#pro' };
+  const location = { href: `https://app.example/${session ? `?pro_session=${session}` : ''}#pro`, hash: '#pro' };
 
   const document = {
     getElementById: (id) => stubs[id] || el(),
@@ -110,6 +120,53 @@ test('post-payment render: a paid 200 response renders the API key and reveals p
 
   assert.equal(env.stubs.proKeyValue.textContent, 'ts_live_render_abc123');
   assert.notEqual(env.stubs.proVerified.style.display, 'none');
+});
+
+test('post-payment render: blocked storage still displays the key and authenticates Run my audit', async () => {
+  const html = await renderHome();
+  const key = 'ts_pro_test_key_123';
+  const calls = [];
+  const env = makeEnv({
+    storageDisabled: true,
+    fetchImpl: async (url, options) => {
+      calls.push([url, options]);
+      return { ok: true, status: 200, json: async () => ({ api_key: key }) };
+    },
+  });
+
+  await runScript(html, env);
+
+  assert.equal(calls[0]?.[0], `/api/pro/activate?session_id=${PRO_SESSION}`);
+  assert.equal(env.stubs.proKeyValue.textContent, key);
+  assert.equal(env.stubs.proVerified.style.display, 'block');
+  await env.stubs.runProDeepAudit.click();
+  const [url, request] = calls[1];
+  assert.equal(url, '/api/pro/deep-audit');
+  assert.equal(JSON.parse(request.body).api_key, key);
+  assert.equal(env.stubs.proAuditStatus.textContent, 'Deep audit complete.');
+});
+
+test('Pro recovery: Recover Key works with blocked storage and a pasted session ID', async () => {
+  const html = await renderHome();
+  const key = 'ts_pro_test_key_123';
+  const calls = [];
+  const env = makeEnv({
+    storageDisabled: true,
+    session: null,
+    fetchImpl: async (url) => {
+      calls.push(url);
+      return { ok: true, status: 200, json: async () => ({ api_key: key }) };
+    },
+  });
+  await runScript(html, env);
+  assert.deepEqual(calls, []);
+
+  env.stubs.proRecoverSession.value = PRO_SESSION;
+  await assert.doesNotReject(() => env.stubs.recoverProKey.click());
+
+  assert.deepEqual(calls, [`/api/pro/activate?session_id=${PRO_SESSION}`]);
+  assert.equal(env.stubs.proKeyValue.textContent, key);
+  assert.equal(env.stubs.proRecoverStatus.textContent, 'Your Pro key was restored below.');
 });
 
 test('post-payment render: 200 with no api_key fails LOUD instead of showing a blank page', async () => {
