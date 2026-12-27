@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { handleRequest } from '../src/worker.js';
 import { renderHomePage, renderActionsPage, renderDockerPage } from '../src/ui.js';
 
 const PAID_OFFERS = [
@@ -114,4 +115,10 @@ test('renderHomePage explains the $9 pack with supported download copy', () => {
   const html = renderHomePage('https://example.com');
   assert.match(html, /<h3>What does the \$9 pack include\?<\/h3>/);
   assert.match(html, /You can run five Pro audits\. Each includes an executive report, SARIF 2\.1\.0, and Fix Patch &amp; CI Gate downloads\./);
+});
+
+test('pricing page links to the actual homepage Pro section, not /#pricing', async () => {
+  const html = await (await handleRequest(new Request('https://x/pricing'))).text();
+  assert.doesNotMatch(html, /href=["'][^"']*\/#pricing["']/i);
+  assert.match(html, /href="\/#pro">Homepage pricing section/);
 });

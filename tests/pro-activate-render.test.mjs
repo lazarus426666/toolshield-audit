@@ -173,3 +173,10 @@ test('post-payment render: an unpaid 402 still reports the not-paid message (no 
   assert.match(env.stubs.proActivation.textContent, /not a paid purchase/i);
   assert.equal(env.stubs.proKeyValue.textContent, '');
 });
+
+test('post-payment panel leads with a primary Run my audit link to the audit runner', async () => {
+  const html = await renderHome();
+  const panel = html.match(/id="proVerified"[^>]*>[\s\S]*?<div class="actions">([\s\S]*?)<\/div>/)?.[1];
+  assert.match(panel || '', /^<a class="cta" href="#pro-audit-runner">Run my audit<\/a><button class="secondary"[^>]*id="copyProKey"/);
+  assert.match(html, /id="pro-audit-runner"[^>]*><h3>Deep Audit Runner/);
+});

@@ -3,7 +3,7 @@ import { scanRulesContent } from './rules_engine.js';
 import { scanWorkflowContent } from './actions_engine.js';
 import { auditText } from './docker-audit.js';
 import { VERSION } from './version.js';
-import { isSyntheticCheckoutRequest, rateLimitCheckoutIp } from './checkout_guard.js';
+import { isSyntheticCheckoutRequest, isUsableCheckoutUrl, rateLimitCheckoutIp } from './checkout_guard.js';
 
 export const MCP_VERSION = VERSION;
 const SUPPORTED_PROTOCOLS = new Set(['2025-03-26', '2025-06-18', '2024-11-05']);
@@ -441,6 +441,7 @@ export async function createStripeCheckout({ tier = 'single_9', email = '', env 
     return { ok: false, rateLimited: true, error: 'Rate limit exceeded for checkout creation; visit https://app.toolshield-audit.workers.dev/pricing' };
   }
   const syntheticCheckout = isSyntheticCheckoutRequest(request, args || {});
+  if (!syntheticCheckout) await kvIncr(env, 'stats:funnel_checkout_attempt_mcp');
   const cfg = PRICE_MAP[tier];
   if (!cfg) return { ok: false, error: 'Invalid tier. Use entry_2, single_9, deep_19, or bundle_49.' };
   const restricted = env.STRIPE_RESTRICTED_KEY || env.STRIPE_SECRET_KEY;
@@ -462,7 +463,9 @@ export async function createStripeCheckout({ tier = 'single_9', email = '', env 
     await scheduleKvIncrement(env, ctx, `stats:${telemetryKey}`);
     if (telemetryKey !== 'checkout_starts') await scheduleKvIncrement(env, ctx, 'stats:checkout_starts');
   }
-  return { ok: true, checkout_url: json.url || json.checkout_url || '', session_id: json.id || '', tier, price_usd: cfg.price, audits_included: cfg.credits, next_step: 'Complete checkout to unlock the Pro Deep Audit.' };
+  const checkoutUrl = json?.url || json?.checkout_url || '';
+  if (!syntheticCheckout && isUsableCheckoutUrl(checkoutUrl)) await kvIncr(env, 'stats:funnel_stripe_session_created_mcp');
+  return { ok: true, checkout_url: checkoutUrl, session_id: json.id || '', tier, price_usd: cfg.price, audits_included: cfg.credits, next_step: 'Complete checkout to unlock the Pro Deep Audit.' };
 }
 
 export async function runLiveProDeepAudit({ apiKey, scanType, payload, target, env, ctx } = {}) {

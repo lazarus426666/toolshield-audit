@@ -21,6 +21,11 @@ export function isSyntheticCheckoutRequest(request, payloadObj = {}) {
   return false;
 }
 
+export function isUsableCheckoutUrl(value) {
+  if (typeof value !== 'string') return false;
+  try { return new URL(value).protocol === 'https:'; } catch { return false; }
+}
+
 export async function rateLimitCheckoutIp(request, env, scope, limit = 6, windowSec = 300) {
   const ip = getCheckoutClientIp(request);
   if (!ip || ip === 'unknown' || !env?.AUDIT_KV?.get || !env?.AUDIT_KV?.put) {

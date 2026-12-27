@@ -68,7 +68,7 @@ test('(b) buildPaidRecordFromSession accepts a complete paid 900-cent session', 
     assert.equal(record.session_id, session.id);
     assert.equal(record.key, '');
     assert.equal(record.scans_completed, 0);
-    assert.deepEqual(Object.keys(record).sort(), ['key', 'tier', 'credits_total', 'credits_remaining', 'session_id', 'created_at', 'scans_completed', 'target', 'scan_type', 'project_name', 'audit_id'].sort());
+    assert.deepEqual(Object.keys(record).sort(), ['key', 'tier', 'credits_total', 'credits_remaining', 'session_id', 'created_at', 'scans_completed', 'target', 'scan_type', 'project_name', 'audit_id', 'synthetic'].sort());
   } finally { mock.restore(); }
 });
 

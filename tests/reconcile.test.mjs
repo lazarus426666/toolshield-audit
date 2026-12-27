@@ -83,12 +83,18 @@ test('scheduled handler triggers reconcile via ctx.waitUntil', async () => {
   let waited = null;
   globalThis.fetch = async (url) => {
     const href = String(url);
-    if (href.startsWith('https://api.stripe.com/v1/checkout/sessions?')) return stripeListResponse([]);
+    const session = { id: 'cs_test_cronpaid1234', status: 'complete', payment_status: 'paid', amount_total: 900, currency: 'usd', metadata: { tier: 'single_9' } };
+    if (href.startsWith('https://api.stripe.com/v1/checkout/sessions?')) return stripeListResponse([session]);
+    if (href.endsWith(`/sessions/${session.id}`)) return Response.json(session);
     throw new Error(`Unexpected fetch ${url}`);
   };
-  await worker.scheduled({}, env, { waitUntil(promise) { waited = promise; } });
-  assert.ok(waited);
-  await waited;
+  for (let run = 0; run < 2; run++) {
+    await worker.scheduled({}, env, { waitUntil(promise) { waited = promise; } });
+    assert.ok(waited);
+    await waited;
+  }
+  assert.ok(await env.AUDIT_KV.get('pro_session:cs_test_cronpaid1234'));
+  assert.equal(await env.AUDIT_KV.get('stats:funnel_payment_verified'), '1');
 });
 
 test('/api/reconcile requires admin key and succeeds with correct key', async () => {

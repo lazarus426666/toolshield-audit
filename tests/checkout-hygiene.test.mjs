@@ -198,3 +198,48 @@ test('README.md contains zero buy.stripe.com links and links to /pricing', () =>
   assert.equal(readme.includes('buy.stripe.com'), false);
   assert.equal(readme.includes('https://app.toolshield-audit.workers.dev/pricing'), true);
 });
+
+for (const channel of ['web', 'mcp']) {
+  test(`${channel} funnel separates attempts from usable Stripe sessions and excludes synthetic traffic`, async (t) => {
+    const env = makeEnv();
+    const ctx = makeCtx();
+    let stripeReply;
+    const originalFetch = globalThis.fetch;
+    t.after(() => { globalThis.fetch = originalFetch; });
+    globalThis.fetch = async (url, init) => {
+      assert.equal(url, 'https://api.stripe.com/v1/checkout/sessions');
+      assert.equal(init.method, 'POST');
+      return new Response(JSON.stringify(stripeReply.body), { status: stripeReply.status });
+    };
+    const send = async (synthetic = false) => {
+      const args = { tier: 'single_9', synthetic };
+      const body = channel === 'web' ? args : { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_pro_checkout_link', arguments: args } };
+      const res = await handleRequest(new Request(`https://x/${channel === 'web' ? 'api/checkout' : 'mcp'}`, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+      }), env, ctx);
+      await ctx.flush();
+      return res;
+    };
+    const attempt = `stats:funnel_checkout_attempt_${channel}`;
+    const created = `stats:funnel_stripe_session_created_${channel}`;
+    stripeReply = { status: 200, body: { id: 'cs_test_funnel1234', url: 'https://checkout.stripe.com/c/pay/test' } };
+    assert.equal((await send(true)).status, 200);
+    assert.equal(await env.AUDIT_KV.get(attempt), null);
+    assert.equal(await env.AUDIT_KV.get(created), null);
+
+    assert.equal((await send()).status, 200);
+    stripeReply = { status: 502, body: { error: { message: 'mock failure' } } };
+    assert.ok((await send()).status >= 400);
+    for (const url of [undefined, 'not a URL', 'javascript:void(0)']) {
+      stripeReply = { status: 200, body: { id: 'cs_test_funnel1235', url } };
+      await send();
+    }
+    assert.equal(await env.AUDIT_KV.get(attempt), '5');
+    assert.equal(await env.AUDIT_KV.get(created), '1');
+    const { stats } = await (await handleRequest(new Request('https://x/api/pro/funnel', {
+      headers: { 'x-funnel-key': 'local-fixture' },
+    }), { ...env, FUNNEL_ADMIN_KEY: 'local-fixture' })).json();
+    assert.equal(stats[attempt.slice(6)], 5);
+    assert.equal(stats[created.slice(6)], 1);
+  });
+}

@@ -84,3 +84,71 @@ test('webhook missing STRIPE_WEBHOOK_SECRET fails closed', async () => {
   assert.equal(res.status, 400);
   assert.equal(await env.AUDIT_KV.get('pro_session:cs_test_webhooknosecret1'), null);
 });
+
+const paidSession = {
+  id: 'cs_test_asyncpayment1234', status: 'complete', payment_status: 'paid',
+  amount_total: 900, currency: 'usd', metadata: { tier: 'single_9' },
+};
+
+function sendWebhook(env, session, type = 'checkout.session.async_payment_succeeded') {
+  const body = JSON.stringify({ type, data: { object: session } });
+  return handleRequest(new Request('https://x/api/webhook', {
+    method: 'POST', headers: { 'stripe-signature': sign(body, env.STRIPE_WEBHOOK_SECRET) }, body,
+  }), env);
+}
+
+test('signed async payment webhook issues entitlement; replay and activation do not recount it', async (t) => {
+  const env = makeEnv();
+  t.mock.method(globalThis, 'fetch', async () => Response.json(paidSession));
+  const first = await sendWebhook(env, paidSession);
+  assert.equal(first.status, 200);
+  assert.equal((await first.json()).activated, true);
+  assert.ok(await env.AUDIT_KV.get(`pro_session:${paidSession.id}`));
+  assert.equal((await sendWebhook(env, paidSession, 'checkout.session.completed')).status, 200);
+  assert.equal((await handleRequest(new Request(`https://x/api/pro/activate?session_id=${paidSession.id}`), env)).status, 200);
+  assert.equal(await env.AUDIT_KV.get('stats:funnel_payment_verified'), '1');
+});
+
+test('webhook returns 5xx if entitlement cannot be persisted, then counts a successful retry once', async (t) => {
+  const env = makeEnv();
+  t.mock.method(globalThis, 'fetch', async () => Response.json(paidSession));
+  const put = env.AUDIT_KV.put.bind(env.AUDIT_KV);
+  let fail = true;
+  env.AUDIT_KV.put = async (key, value) => {
+    if (fail && key.startsWith('pro_key:')) throw new Error('temporary KV failure');
+    return put(key, value);
+  };
+  const first = await sendWebhook(env, paidSession, 'checkout.session.completed');
+  assert.equal(first.status, 500);
+  assert.equal(await env.AUDIT_KV.get('stats:funnel_payment_verified'), null);
+  fail = false;
+  assert.equal((await sendWebhook(env, paidSession, 'checkout.session.completed')).status, 200);
+  assert.equal(await env.AUDIT_KV.get('stats:funnel_payment_verified'), '1');
+});
+
+test('webhook retries transient Stripe lookups but acknowledges ineligible sessions', async (t) => {
+  const env = makeEnv();
+  let reply = () => Response.json({ error: { message: 'temporary failure' } }, { status: 503 });
+  t.mock.method(globalThis, 'fetch', async () => reply());
+  assert.equal((await sendWebhook(env, paidSession, 'checkout.session.completed')).status, 500);
+  const ineligible = { ...paidSession, amount_total: 200 };
+  reply = () => Response.json(ineligible);
+  const res = await sendWebhook(env, ineligible);
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).activated, false);
+  assert.equal(await env.AUDIT_KV.get('stats:funnel_payment_verified'), null);
+});
+
+for (const synthetic of [false, true]) {
+  test(`first browser activation counts a verified payment only if non-synthetic (${synthetic})`, async (t) => {
+    const env = makeEnv();
+    const session = { ...paidSession, metadata: { ...paidSession.metadata, ...(synthetic && { synthetic: 'true' }) } };
+    t.mock.method(globalThis, 'fetch', async () => Response.json(session));
+    const activate = () => handleRequest(new Request(`https://x/api/pro/activate?session_id=${session.id}`), env);
+    assert.equal((await activate()).status, 200);
+    assert.equal((await sendWebhook(env, session)).status, 200);
+    assert.equal((await activate()).status, 200);
+    assert.equal(await env.AUDIT_KV.get('stats:funnel_payment_verified'), synthetic ? null : '1');
+    assert.equal(Boolean(await env.AUDIT_KV.get(`funnel_verified:${session.id}`)), !synthetic);
+  });
+}
