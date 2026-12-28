@@ -66,7 +66,7 @@ test('ctx.waitUntil is used for background stat bumping on directory', async () 
   assert.equal(telemetry.filter((row) => row.metric === 'directory_views').length, 1);
 });
 
-test('CLI auto-detect scan-type writes SARIF and keeps SARIF output footer-free; human output still gets CTA', () => {
+test('CLI auto-detect scan-type writes SARIF and keeps both SARIF and human output footer-free', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'toolshield-'));
   const input = path.join(tmp, 'Dockerfile');
   const sarif = path.join(tmp, 'out.sarif');
@@ -80,7 +80,9 @@ test('CLI auto-detect scan-type writes SARIF and keeps SARIF output footer-free;
   assert.equal(sarifRes.stderr, '');
 
   const humanRes = spawnSync('node', ['bin/toolshield-audit.mjs', input, '--scan-type', 'auto', '--fail-on', 'critical'], { cwd: REPO_ROOT, encoding: 'utf8' });
-  assert.match(humanRes.stderr, /\[ToolShield\] Need a hosted Pro audit/);
+  assert.match(humanRes.stdout, /ToolShield Audit Report/);
+  assert.doesNotMatch(humanRes.stdout, /Need a hosted Pro audit|buy\.stripe\.com/);
+  assert.equal(humanRes.stderr, '');
 });
 
 test('rendered HTML guards checkout redirects when URL missing', () => {

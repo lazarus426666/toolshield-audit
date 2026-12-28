@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -69,22 +68,26 @@ test('ui pricing handler includes captured email in checkout payload and network
   assert.match(html, /alert\('Error: '\+/);
 });
 
-test('CLI tailored CTA line present for human findings, absent for zero findings and json', () => {
+test('CLI shows Dockerfile findings in text and JSON without promoting a paid audit', () => {
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
-  const repoRoot = path.resolve(__dirname, '..');
-  const bin = path.join(repoRoot, 'bin', 'toolshield-audit.mjs');
-  const fixtures = path.join(__dirname, 'fixtures');
-  fs.mkdirSync(fixtures, { recursive: true });
-  const bad = path.join(fixtures, 'cta-bad.Dockerfile');
-  const good = path.join(fixtures, 'cta-good.Dockerfile');
-  fs.writeFileSync(bad, 'FROM ubuntu:latest\nRUN curl https://x | bash\n', 'utf8');
-  fs.writeFileSync(good, 'FROM node:20@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nUSER node\nHEALTHCHECK CMD node --version\n', 'utf8');
-  let res = spawnSync('node', [bin, bad, '--scan-type', 'dockerfile'], { encoding: 'utf8' });
-  assert.match(res.stderr, /Need a hosted Pro audit/);
-  assert.match(res.stderr, /executive report, SARIF 2\.1\.0, and Fix Patch & CI Gate downloads/);
-  res = spawnSync('node', [bin, good, '--scan-type', 'dockerfile'], { encoding: 'utf8' });
-  assert.match(res.stderr, /Need a hosted Pro audit/);
-  assert.doesNotMatch(res.stderr, /Fix Patch & CI Gate downloads/);
-  res = spawnSync('node', [bin, bad, '--scan-type', 'dockerfile', '--format', 'json'], { encoding: 'utf8' });
-  assert.equal(res.stderr, '');
+  const bin = path.resolve(__dirname, '../bin/toolshield-audit.mjs');
+  const bad = path.join(__dirname, 'fixtures', 'cta-bad.Dockerfile');
+  const good = path.join(__dirname, 'fixtures', 'cta-good.Dockerfile');
+  const promoCopy = /\bPro\b|buy\.stripe\.com|workers\.dev\/(?:#pro|pricing)|Fix Patch & CI Gate downloads/i;
+  const scan = (fixture, ...args) => {
+    const res = spawnSync('node', [bin, fixture, '--scan-type', 'dockerfile', ...args], { encoding: 'utf8' });
+    assert.equal(res.stderr, '');
+    assert.doesNotMatch(res.stdout, promoCopy);
+    return res;
+  };
+
+  const badText = scan(bad);
+  assert.equal(badText.status, 2);
+  assert.match(badText.stdout, /\[HIGH\] DKR-003:/);
+  const goodText = scan(good);
+  assert.equal(goodText.status, 0);
+  assert.match(goodText.stdout, /## Findings\n- None/);
+  const badJson = scan(bad, '--format', 'json');
+  assert.equal(badJson.status, 0);
+  assert.ok(JSON.parse(badJson.stdout).findings.some(finding => finding.ruleId === 'DKR-003' || finding.id === 'DKR-003'));
 });

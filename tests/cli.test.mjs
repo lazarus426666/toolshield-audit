@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 
-const cwd = '/srv/workspace/toolshield-audit';
+const cwd = new URL('../', import.meta.url);
 
 test('cli prints markdown and exits non-zero on medium findings', () => {
   const bad = spawnSync('node', ['bin/toolshield-audit.mjs', 'examples/vulnerable-mcp.json', '--format', 'markdown'], { cwd, encoding: 'utf8' });

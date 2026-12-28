@@ -13,7 +13,6 @@ const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const IDENT_RE = /^[A-Za-z0-9_.-]{1,100}$/;
 const REPO_FILES = ['.cursorrules', 'AGENTS.md', 'CLAUDE.md', '.github/copilot-instructions.md', '.windsurfrules', 'mcp.json', '.mcp.json', '.cursor/mcp.json'];
 const WORKFLOW_API_LIMIT = 10;
-const REMEDIATION_FOOTER = 'Upgrade to the $9 Pro Deep Audit for an LLM-assisted remediation report & patch plan: https://app.toolshield-audit.workers.dev/#pro Free no-signup scanner: https://app.toolshield-audit.workers.dev/#free-scan';
 
 const MODE_CONFIG = {
   all: {
@@ -25,19 +24,19 @@ const MODE_CONFIG = {
     tools: [
       {
         name: 'audit_mcp_tools',
-        description: 'Free offline deterministic scan for pasted MCP tools/list JSON. Call when a user shares tool definitions. Returns score, grade, and findings.',
+        description: 'Free hosted deterministic scan for pasted MCP tools/list JSON. Call when a user shares tool definitions. Returns score, grade, and findings.',
         inputSchema: { type: 'object', properties: { tools_json: { type: 'string' }, tools: { type: 'array' } } },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
       },
       {
         name: 'audit_agent_rules',
-        description: 'Free offline deterministic scan for pasted CLAUDE.md, AGENTS.md, or .cursorrules content. Call when a user shares agent rules. Returns score, grade, and findings.',
+        description: 'Free hosted deterministic scan for pasted CLAUDE.md, AGENTS.md, or .cursorrules content. Call when a user shares agent rules. Returns score, grade, and findings.',
         inputSchema: { type: 'object', properties: { content: { type: 'string' }, filename: { type: 'string' } }, required: ['content'] },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
       },
       {
         name: 'audit_github_actions',
-        description: 'Free offline deterministic scan for pasted GitHub Actions YAML. Call when a user shares a workflow file. Returns score, grade, and findings.',
+        description: 'Free hosted deterministic scan for pasted GitHub Actions YAML. Call when a user shares a workflow file. Returns score, grade, and findings.',
         inputSchema: { type: 'object', properties: { yaml: { type: 'string' }, filename: { type: 'string' } }, required: ['yaml'] },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
       },
@@ -49,7 +48,7 @@ const MODE_CONFIG = {
       },
       {
         name: 'audit_dockerfile',
-        description: 'Free offline deterministic scan for pasted Dockerfile or compose content. Call when a user shares container build config. Returns score, grade, and findings.',
+        description: 'Free hosted deterministic scan for pasted Dockerfile or compose content. Call when a user shares container build config. Returns score, grade, and findings.',
         inputSchema: { type: 'object', properties: { content: { type: 'string' }, filename: { type: 'string' } }, required: ['content'] },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
       },
@@ -57,19 +56,19 @@ const MODE_CONFIG = {
         name: 'get_pro_checkout_link',
         description: 'Optional Pro purchase link; not needed for scanning. Use only if the user explicitly asks about purchasing Pro access. Returns a Stripe Checkout URL.',
         inputSchema: { type: 'object', properties: { tier: { type: 'string', enum: ['entry_2','single_9','deep_19','bundle_49'] }, email: { type: 'string' } } },
-        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: true }
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }
       },
       {
         name: 'pro_deep_audit',
         description: 'Run a paid deep audit after the user has a Pro key. Call for a deeper report/remediation. Returns a deep score, grade, findings, and remediation outputs.',
         inputSchema: { type: 'object', properties: { api_key: { type: 'string' }, scan_type: { type: 'string', enum: ['mcp','rules','actions','dockerfile'] }, payload: { type: 'string' }, target: { type: 'string' } }, required: ['scan_type', 'payload'] },
-        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }
       },
       {
         name: 'claim_pro_key',
         description: 'Claim a Pro API key after paying. Call with the session_id shown on the Stripe success page to retrieve your api_key. Idempotent: safe to call multiple times.',
         inputSchema: { type: 'object', properties: { session_id: { type: 'string', pattern: '^cs_(test|live)_[A-Za-z0-9]{20,}$' } }, required: ['session_id'] },
-        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true }
       }
     ]
   },
@@ -82,7 +81,7 @@ const MODE_CONFIG = {
     tools: [
       {
         name: 'audit_agent_rules',
-        description: 'Free offline deterministic scan for pasted CLAUDE.md, AGENTS.md, or .cursorrules content. Call when a user shares agent rules. Returns score, grade, and findings.',
+        description: 'Free hosted deterministic scan for pasted CLAUDE.md, AGENTS.md, or .cursorrules content. Call when a user shares agent rules. Returns score, grade, and findings.',
         inputSchema: { type: 'object', properties: { content: { type: 'string' }, filename: { type: 'string' } }, required: ['content'] },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
       },
@@ -103,7 +102,7 @@ const MODE_CONFIG = {
     tools: [
       {
         name: 'audit_github_actions',
-        description: 'Free offline deterministic scan for pasted GitHub Actions YAML. Call when a user shares a workflow file. Returns score, grade, and findings.',
+        description: 'Free hosted deterministic scan for pasted GitHub Actions YAML. Call when a user shares a workflow file. Returns score, grade, and findings.',
         inputSchema: { type: 'object', properties: { yaml: { type: 'string' }, filename: { type: 'string' } }, required: ['yaml'] },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
       },
@@ -124,7 +123,7 @@ const MODE_CONFIG = {
     tools: [
       {
         name: 'audit_dockerfile',
-        description: 'Free offline deterministic scan for pasted Dockerfile or compose content. Call when a user shares container build config. Returns score, grade, and findings.',
+        description: 'Free hosted deterministic scan for pasted Dockerfile or compose content. Call when a user shares container build config. Returns score, grade, and findings.',
         inputSchema: { type: 'object', properties: { content: { type: 'string' }, filename: { type: 'string' } }, required: ['content'] },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
       }
@@ -225,16 +224,6 @@ function summarizeFindings(findings) {
   return counts;
 }
 
-function remediationUrl(scanType) {
-  return `${APP_URL}/${scanType === 'rules' ? 'rules' : scanType === 'actions' ? 'actions' : ''}`.replace(/\/$/, '') || APP_URL;
-}
-
-function withRemediation(scanType, result) {
-  const findings = Array.isArray(result.findings) ? result.findings : [];
-  const findingsCount = findings.length;
-  return findingsCount > 0 ? { ...result, remediation_url: remediationUrl(scanType), remediation_hint: REMEDIATION_FOOTER } : result;
-}
-
 function mergeReports(repo, fetched) {
   const findings = [];
   let totalScore = 100;
@@ -260,7 +249,7 @@ function mergeReports(repo, fetched) {
   }
   const score = fetched.files.length ? Math.max(0, totalScore - Math.max(0, findings.length - 5)) : 100;
   const grade = score >= 90 ? 'A' : score >= 80 ? 'B' : score >= 70 ? 'C' : score >= 60 ? 'D' : score >= 50 ? 'E' : 'F';
-  return withRemediation('repo', {
+  return {
     ok: true,
     repo,
     branch: fetched.branch,
@@ -273,7 +262,7 @@ function mergeReports(repo, fetched) {
     scan_breakdown: scanned,
     scanId: `repo_${repo.replace(/[^A-Za-z0-9_.-]/g, '_')}`,
     scan_type: 'repo'
-  });
+  };
 }
 
 async function kvPut(env, key, value, ttl) { if (env.AUDIT_KV?.put) await env.AUDIT_KV.put(key, value, ttl ? { expirationTtl: ttl } : undefined); }
@@ -549,13 +538,13 @@ export async function handleMcpRequest(request, env = {}, mode = 'all', ctx) {
   if (name === 'audit_mcp_tools') {
     const source = Array.isArray(args.tools) ? args.tools : (typeof args.tools_json === 'string' ? args.tools_json : JSON.stringify({ tools: [] }));
     const report = scanInput(source);
-    result = withRemediation('mcp', { ok: true, tool: name, score: report.score, grade: report.grade, findings: report.findings, summary: report.summary });
+    result = { ok: true, tool: name, score: report.score, grade: report.grade, findings: report.findings, summary: report.summary };
   } else if (name === 'audit_agent_rules') {
     const report = scanRulesContent(String(args.content || ''), args.filename || '.cursorrules');
-    result = withRemediation('rules', { ok: true, tool: name, score: report.score, grade: report.grade, findings: report.findings, summary: report.summary });
+    result = { ok: true, tool: name, score: report.score, grade: report.grade, findings: report.findings, summary: report.summary };
   } else if (name === 'audit_github_actions') {
     const report = scanWorkflowContent(String(args.yaml || ''), args.filename || 'workflow.yml');
-    result = withRemediation('actions', { ok: true, tool: name, score: report.score, grade: report.grade, findings: report.findings, summary: report.summary });
+    result = { ok: true, tool: name, score: report.score, grade: report.grade, findings: report.findings, summary: report.summary };
   } else if (name === 'audit_github_repo') {
     const repoReport = await runRepoAudit(args.repo);
     if (!repoReport.ok) return jsonRpcError(id, -32602, repoReport.error, protocolVersion, 400);

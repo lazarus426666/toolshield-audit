@@ -3,9 +3,9 @@
 
 
 npm install -g toolshield-audit   # or: npx toolshield-audit ./mcp.json
-Live web scanner (free): https://app.toolshield-audit.workers.dev/ · Pro audit from $9: https://app.toolshield-audit.workers.dev/#pro
+Live web scanner (free): https://app.toolshield-audit.workers.dev/ · Pro pricing: https://app.toolshield-audit.workers.dev/pricing
 
-[![Release v1.14.53](https://img.shields.io/badge/release-v1.14.53-blue)](https://github.com/lazarus426666/toolshield-audit/releases/tag/v1.14.53)
+[![npm version](https://img.shields.io/npm/v/toolshield-audit)](https://www.npmjs.com/package/toolshield-audit)
 [![Listed in Awesome MCP Servers](https://sagargupta.online/awesome-mcp-servers/badge.svg)](https://github.com/Sagargupta16/awesome-mcp-servers)
 [![MIT License](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 [![Live Web Scanner](https://img.shields.io/badge/live-web%20scanner-https%3A%2F%2Fapp.toolshield-audit.workers.dev-brightgreen)](https://app.toolshield-audit.workers.dev)
@@ -17,12 +17,12 @@ When to use: if you have an MCP tool manifest (mcp.json), agent rules file, GitH
 
 | Free scanner | Pro audit |
 | --- | --- |
-| $0, no signup | $9 = 5 audits, $19 = 25, $49 = 100 |
+| $0, no signup | $2 = 1 audit, $9 = 5 audits, $19 = 25, $49 = 100 |
 | static pattern scan in your browser-free web UI | LLM-written analysis of findings |
 | findings list | findings + A-F grade, remediation pack: markdown report, SARIF, unified-diff patch, CI workflow |
 | none | API key issued after Stripe payment |
 
-Paid plans: https://app.toolshield-audit.workers.dev/#pro
+Paid plans: https://app.toolshield-audit.workers.dev/pricing
 
 ToolShield Audit provides deterministic MCP tool scanning, AI rules scanning, one-click public GitHub repo scanning, and a live remote MCP server. Free access includes the live web scanner, CLI checks, GitHub repo audits, and the MCP endpoints listed below. Paid Pro access is for API key checkout flows and the /api/pro endpoints.
 
@@ -49,7 +49,13 @@ One-line config snippet:
 {"mcpServers":{"toolshield-audit":{"command":"npx","args":["-y","toolshield-audit","--mcp"]}}}
 ```
 
-Exit codes / SARIF: see "CLI" above. Free web scanner: https://app.toolshield-audit.workers.dev/ · Pro audit from $9: https://app.toolshield-audit.workers.dev/#pro
+### Local and hosted MCP tools
+
+- **Local stdio** (`npx -y toolshield-audit --mcp`, protocol `2024-11-05`): `audit_mcp_manifest` and `audit_mcp_file`, with no MCP annotations. Scans run locally. Confirm the path before calling `audit_mcp_file`; it can read any path the process can read.
+- **Hosted `/mcp`**: `audit_mcp_tools`, `audit_agent_rules`, `audit_github_actions`, `audit_github_repo`, `audit_dockerfile`, `get_pro_checkout_link`, `pro_deep_audit`, and `claim_pro_key`. `/mcp/rules` and `/mcp/actions` each expose their corresponding scanner and `audit_github_repo`; `/mcp/docker` only exposes `audit_dockerfile`. The five scans do not modify their targets. Submitted content or public repository identifiers go to the Cloudflare Worker. Repository scans fetch supported public files from `raw.githubusercontent.com` and `api.github.com`.
+- **Paid operations** are not read-only. Get explicit approval before creating a Stripe Checkout session, claiming and storing a Pro key, or spending a credit and sending the target and scan results (including findings and any source excerpts) to Azure OpenAI via `azureChat` (default model: `gpt-5.4-mini`). The client must obtain that approval; the server does not prompt for it. Without a key or paid session, `pro_deep_audit` creates a default $9 checkout. Hosted MCP checkout creation is limited to 4 requests per 5 minutes per IP.
+
+Exit codes / SARIF: see "CLI" above. Free web scanner: https://app.toolshield-audit.workers.dev/ · Pro pricing: https://app.toolshield-audit.workers.dev/pricing
 
 ## Safety rating on Glama
 
@@ -97,10 +103,11 @@ Try the [hosted AI rules scanner](https://app.toolshield-audit.workers.dev/rules
 
 **Pro audits from $2** (1, 5, 25, or 100 one-time audit credits — no subscription): [View pricing & checkout](https://app.toolshield-audit.workers.dev/pricing)
 
-Paid Pro checkout uses `POST /api/checkout` with `tier: "single_9"`, `tier: "deep_19"`, or `tier: "bundle_49"` to buy a Pro API key.
+Paid Pro checkout uses `POST /api/checkout` with `tier: "entry_2"`, `tier: "single_9"` (default), `tier: "deep_19"`, or `tier: "bundle_49"` to buy a Pro API key.
 
 | tier | Pro audits per pack | USD total | USD per audit if fully used |
 | --- | ---: | ---: | ---: |
+| `entry_2` | 1 | $2 | $2.00 |
 | `single_9` | 5 | $9 | $1.80 |
 | `deep_19` | 25 | $19 | $0.76 |
 | `bundle_49` | 100 | $49 | $0.49 |

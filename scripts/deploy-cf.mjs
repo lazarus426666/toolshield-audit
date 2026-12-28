@@ -1,7 +1,7 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { resolveDeployPriceBindings } from './deploy-price-config.mjs';
 
-const cfgPath = '/srv/workspace/TOOLSHIELD_DEPLOY.json';
+const cfgPath = process.env.TOOLSHIELD_DEPLOY_CONFIG || new URL('../TOOLSHIELD_DEPLOY.json', import.meta.url);
 const cfg = JSON.parse(await readFile(cfgPath, 'utf8'));
 const token = process.env.CLOUDFLARE_API_TOKEN;
 const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;

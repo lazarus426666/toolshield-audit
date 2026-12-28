@@ -126,7 +126,7 @@ test('checkout captures lead once and does not double-bump stats:leads', async (
 });
 
 
-test('/api/free-scan returns report identifiers and keeps email optional server-side', async () => {
+test('/api/free-scan returns report identifiers without upsell and keeps email optional server-side', async () => {
   const res = await handleRequest(new Request('https://x/api/free-scan', { method: 'POST', body: JSON.stringify({ payload: '{"tools":[]}', email: '' }) }), env());
   const data = await res.json();
   assert.equal(res.status, 200);
@@ -134,6 +134,7 @@ test('/api/free-scan returns report identifiers and keeps email optional server-
   assert.ok(data.report_id);
   assert.ok(data.report_url);
   assert.ok(data.share_url);
+  assert.equal('upsell' in data, false);
 });
 
 test('free scan success branch persists captured email to both localStorage keys in source', () => {

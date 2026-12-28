@@ -372,12 +372,6 @@ async function handleFreeScan(request, env) {
     summary: report.summary,
     finding_counts: counts,
     top_findings: top3,
-    upsell: {
-      message: findings.length > 3 ? `${findings.length - 3} more finding(s) hidden — upgrade for full remediation detail, fix patches, and CI gate.` : 'Upgrade for AI-written remediation, fix patches, and CI gate.',
-      cta: 'Get full report + fix patch for $9',
-      url: 'https://app.toolshield-audit.workers.dev/#pro',
-      tier: 'single_9'
-    },
     report_id: reportId,
     report_url: reportUrl,
     share_url: shareUrl

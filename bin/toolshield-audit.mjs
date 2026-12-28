@@ -10,9 +10,6 @@ import { auditText, toSarif as toDockerSarif } from '../src/docker-audit.js';
 
 const require = createRequire(import.meta.url);
 const pkg = require('../package.json');
-const VERSION = '1.14.52';
-const PRO_CTA = '[ToolShield] Need a hosted Pro audit or API key? https://app.toolshield-audit.workers.dev/#pro (from $9)';
-const FINDING_CTA_MAP = { critical: 'critical', high: 'high', medium: 'medium', low: 'low' };
 const args = process.argv.slice(2);
 if (args[0] === 'scan') args.shift();
 
@@ -45,7 +42,6 @@ const output = format === 'sarif'
     ? JSON.stringify(report, null, 2)
     : toHuman(resolvedScanType, report);
 process.stdout.write(`${output}\n`);
-if (format === 'human' || format === 'text') { process.stderr.write(`${PRO_CTA}\n`); const extra = buildFindingCta(report); if (extra) process.stderr.write(`${extra}\n`); }
 process.exit(shouldExitNonZero(report, format, failOn) ? 2 : 0);
 
 function normalizeFormat(value) {
@@ -108,16 +104,6 @@ function genericSarif(report, inputPathValue, type) {
     }]
   };
 }
-function buildFindingCta(report) {
-  const findings = Array.isArray(report?.findings) ? report.findings : [];
-  const actionable = findings.filter((f) => String(f?.severity || '').toLowerCase() !== 'informational');
-  if (!actionable.length) return '';
-  const sev = String(actionable[0].severity || 'high').toLowerCase();
-  const count = actionable.filter((f) => String(f?.severity || '').toLowerCase() === sev).length;
-  const top = actionable[0];
-  const locus = top.filename || top.file || top.ruleId || top.id || top.title || 'top finding';
-  return `  ↳ ${count} ${FINDING_CTA_MAP[sev] || sev} finding(s) in ${locus}: the $9 Pro audit adds an executive report, SARIF 2.1.0, and Fix Patch & CI Gate downloads — https://buy.stripe.com/14A7sN1Qu3zTfQkdxfa7C0a`;
-}
 function toHuman(type, report) {
   if (type === 'mcp') return toMarkdown(report);
   const findings = Array.isArray(report?.findings) ? report.findings : [];
@@ -144,7 +130,7 @@ async function runMcp() {
 }
 function mcpResponse(id, result, error) { return error ? { jsonrpc: '2.0', id, error } : { jsonrpc: '2.0', id, result }; }
 async function handleMcp(msg) {
-  if (msg.method === 'initialize') return mcpResponse(msg.id, { protocolVersion: '2024-11-05', serverInfo: { name: 'toolshield-audit', version: pkg.version || VERSION }, capabilities: { tools: {} } });
+  if (msg.method === 'initialize') return mcpResponse(msg.id, { protocolVersion: '2024-11-05', serverInfo: { name: 'toolshield-audit', version: pkg.version }, capabilities: { tools: {} } });
   if (msg.method === 'notifications/initialized' || msg.method === 'ping') return null;
   if (msg.method === 'shutdown') { process.stdout.end(); return mcpResponse(msg.id, {}); }
   if (msg.method === 'tools/list') return mcpResponse(msg.id, { tools: [{ name: 'audit_mcp_manifest', description: 'Audit an MCP manifest with deterministic rules.', inputSchema: { type: 'object', properties: { manifest: { description: 'Manifest object or JSON string', oneOf: [{ type: 'object' }, { type: 'string' }] }, format: { type: 'string', enum: ['json', 'markdown', 'sarif'], default: 'json' } }, required: ['manifest'] } }, { name: 'audit_mcp_file', description: 'Audit a local JSON manifest file with deterministic rules.', inputSchema: { type: 'object', properties: { filePath: { type: 'string', description: 'Local JSON file path' }, format: { type: 'string', enum: ['json', 'markdown', 'sarif'], default: 'json' } }, required: ['filePath'] } }] });
@@ -166,7 +152,6 @@ function thresholdTriggered(report, threshold) {
 function shouldExitNonZero(report, formatValue, threshold) { return !['json', 'sarif'].includes(formatValue) && thresholdTriggered(report, threshold); }
 function usage(code) {
   console.log('Usage: node bin/toolshield-audit.mjs <file> --format json|sarif|markdown [--scan-type auto|mcp|rules|actions|dockerfile] [--sarif-file path] [--fail-on low|medium|high|critical] [--mcp]');
-  console.log('Pro (hosted audit + API key, from $9): https://app.toolshield-audit.workers.dev/#pro');
   console.log('Docs: https://github.com/lazarus426666/toolshield-audit#readme');
   process.exit(code);
 }
