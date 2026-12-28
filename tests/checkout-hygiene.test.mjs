@@ -182,7 +182,7 @@ test('MCP get_pro_checkout_link separates crawler/synthetic traffic and rate-lim
     assert.equal(r5.status, 429);
     const errJson = await r5.json();
     assert.equal(errJson.error.code, -32029);
-    assert.match(errJson.error.message, /\/pricing/);
+    assert.equal(errJson.error.message, 'Rate limit exceeded for checkout creation.');
     assert.equal(captured.length, 4);
     for (const c of captured) assert.equal(c.params.get('metadata[synthetic]'), 'true');
     assert.equal(await env.AUDIT_KV.get('stats:synthetic_checkout_starts'), '4');

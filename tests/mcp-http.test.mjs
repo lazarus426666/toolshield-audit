@@ -20,6 +20,8 @@ test('POST /mcp initialize echoes supported protocol version', async () => {
   const data = await res.json();
   assert.equal(data.result.protocolVersion, '2025-06-18');
   assert.equal(data.result.serverInfo.version, '1.14.56');
+  assert.match(data.result.instructions, /audit_\*/);
+  assert.doesNotMatch(data.result.instructions, /checkout|pricing|paid|\bpro\b|https?:/i);
 });
 
 test('POST /mcp notifications/initialized returns 202 empty body', async () => {
@@ -44,6 +46,8 @@ test('POST /mcp tools/list returns all tools', async () => {
   assert.deepEqual(paidTools.map(tool => tool.name), ['get_pro_checkout_link', 'pro_deep_audit', 'claim_pro_key']);
   for (const tool of paidTools) assert.equal(tool.annotations.readOnlyHint, false);
   for (const tool of data.result.tools.slice(0, 5)) assert.equal(tool.annotations.readOnlyHint, true);
+  assert.deepEqual(paidTools.map(tool => tool.annotations.destructiveHint), [false, true, false]);
+  assert.equal(paidTools[1].inputSchema.properties.session_id.type, 'string');
   assert.equal(paidTools[1].annotations.idempotentHint, false);
   assert.equal(paidTools[1].annotations.openWorldHint, true);
 });
@@ -101,24 +105,22 @@ test('get_pro_checkout_link returns live price IDs and stats', async () => {
     assert.equal(parsed.tier, 'single_9');
     assert.equal(parsed.price_usd, 9);
     assert.equal(parsed.audits_included, 5);
+    assert.equal('next_step' in parsed, false);
+    assert.equal('plain_english' in parsed, false);
     assert.equal(await env.AUDIT_KV.get('stats:checkout_starts'), null);
     assert.equal(await env.AUDIT_KV.get('stats:mcp_tool:get_pro_checkout_link'), null);
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test('pro_deep_audit without key returns live checkout URL', async () => {
-  const env = { STRIPE_RESTRICTED_KEY: 'rk_test_x', STRIPE_PRICE_SINGLE_9: 'price_test_single_9', AUDIT_KV: { store: new Map(), async get(k){ return this.store.get(k) ?? null; }, async put(k,v){ this.store.set(k,v); } } };
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => new Response(JSON.stringify({ id: 'cs_test_pro', url: 'https://stripe.test/checkout/cs_test_pro' }), { headers: { 'content-type': 'application/json' } });
-  try {
-    const res = await handleRequest(req('/mcp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'pro_deep_audit', arguments: { scan_type: 'mcp', payload: '{}' } } }) }), env);
-    const data = await res.json();
-    const parsed = JSON.parse(data.result.content[0].text);
-    assert.equal(parsed.checkout_url, 'https://stripe.test/checkout/cs_test_pro');
-    assert.equal(parsed.tier, 'single_9');
-    assert.equal(await env.AUDIT_KV.get('stats:checkout_starts'), null);
-    assert.equal(await env.AUDIT_KV.get('stats:mcp_tool:pro_deep_audit'), null);
-  } finally { globalThis.fetch = originalFetch; }
+test('pro_deep_audit without credentials does not create a checkout', async (t) => {
+  const outbound = t.mock.method(globalThis, 'fetch', async () => { throw new Error('Unexpected outbound request'); });
+  const res = await handleRequest(req('/mcp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'pro_deep_audit', arguments: { scan_type: 'mcp', payload: '{}' } } }) }));
+  assert.equal(res.status, 401);
+  const data = await res.json();
+  assert.equal(data.error.code, -32001);
+  assert.match(data.error.message, /Pro API key or paid Stripe session ID is required/);
+  assert.equal(data.result, undefined);
+  assert.equal(outbound.mock.callCount(), 0);
 });
 
 test('pro_deep_audit with valid key runs audit and decrements credit', async () => {

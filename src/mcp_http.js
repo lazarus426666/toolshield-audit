@@ -54,19 +54,19 @@ const MODE_CONFIG = {
       },
       {
         name: 'get_pro_checkout_link',
-        description: 'Optional Pro purchase link; not needed for scanning. Use only if the user explicitly asks about purchasing Pro access. Returns a Stripe Checkout URL.',
+        description: 'Creates a Stripe Checkout session and returns its URL. Obtain explicit user approval before creating a session. Creating a session does not charge the user.',
         inputSchema: { type: 'object', properties: { tier: { type: 'string', enum: ['entry_2','single_9','deep_19','bundle_49'] }, email: { type: 'string' } } },
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }
       },
       {
         name: 'pro_deep_audit',
-        description: 'Run a paid deep audit after the user has a Pro key. Call for a deeper report/remediation. Returns a deep score, grade, findings, and remediation outputs.',
-        inputSchema: { type: 'object', properties: { api_key: { type: 'string' }, scan_type: { type: 'string', enum: ['mcp','rules','actions','dockerfile'] }, payload: { type: 'string' }, target: { type: 'string' } }, required: ['scan_type', 'payload'] },
-        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }
+        description: 'Runs a paid deep audit with a Pro API key or paid Stripe session ID. Obtain explicit user approval before spending a credit and sending the target and scan results to Azure OpenAI.',
+        inputSchema: { type: 'object', properties: { api_key: { type: 'string' }, session_id: { type: 'string' }, scan_type: { type: 'string', enum: ['mcp','rules','actions','dockerfile'] }, payload: { type: 'string' }, target: { type: 'string' } }, required: ['scan_type', 'payload'] },
+        annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true }
       },
       {
         name: 'claim_pro_key',
-        description: 'Claim a Pro API key after paying. Call with the session_id shown on the Stripe success page to retrieve your api_key. Idempotent: safe to call multiple times.',
+        description: 'Retrieves or creates and stores the Pro API key for a paid Stripe session. Obtain explicit user approval before claiming the key.',
         inputSchema: { type: 'object', properties: { session_id: { type: 'string', pattern: '^cs_(test|live)_[A-Za-z0-9]{20,}$' } }, required: ['session_id'] },
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true }
       }
@@ -427,7 +427,7 @@ export async function createStripeCheckout({ tier = 'single_9', email = '', env 
     const p = kvIncr(env, 'stats:checkout_rate_limited');
     if (ctx?.waitUntil) ctx.waitUntil(p);
     await p;
-    return { ok: false, rateLimited: true, error: 'Rate limit exceeded for checkout creation; visit https://app.toolshield-audit.workers.dev/pricing' };
+    return { ok: false, rateLimited: true, error: 'Rate limit exceeded for checkout creation.' };
   }
   const syntheticCheckout = isSyntheticCheckoutRequest(request, args || {});
   if (!syntheticCheckout) await kvIncr(env, 'stats:funnel_checkout_attempt_mcp');
@@ -454,7 +454,7 @@ export async function createStripeCheckout({ tier = 'single_9', email = '', env 
   }
   const checkoutUrl = json?.url || json?.checkout_url || '';
   if (!syntheticCheckout && isUsableCheckoutUrl(checkoutUrl)) await kvIncr(env, 'stats:funnel_stripe_session_created_mcp');
-  return { ok: true, checkout_url: checkoutUrl, session_id: json.id || '', tier, price_usd: cfg.price, audits_included: cfg.credits, next_step: 'Complete checkout to unlock the Pro Deep Audit.' };
+  return { ok: true, checkout_url: checkoutUrl, session_id: json.id || '', tier, price_usd: cfg.price, audits_included: cfg.credits };
 }
 
 export async function runLiveProDeepAudit({ apiKey, scanType, payload, target, env, ctx } = {}) {
@@ -520,7 +520,7 @@ export async function handleMcpRequest(request, env = {}, mode = 'all', ctx) {
   if (id === undefined) return new Response(null, { status: 202, headers: responseHeaders({ 'MCP-Protocol-Version': protocolVersion }) });
   if (method === 'initialize') {
     await incrementKv(env, 'stats:mcp_init');
-    return jsonRpcResult(id, { protocolVersion, capabilities: { tools: {} }, serverInfo: { name: cfg.serverInfoName, version: cfg.version }, instructions: 'ToolShield Audit exposes free deterministic security scanners. When a user pastes an MCP tool list, agent rules file (CLAUDE.md/AGENTS.md/.cursorrules), GitHub Actions YAML, or a Dockerfile, call the matching audit_* tool and summarize the grade plus the top findings. Scanning is free and does not require Pro. Paid Pro audits are optional and available separately at https://app.toolshield-audit.workers.dev/pricing.' }, protocolVersion, 200);
+    return jsonRpcResult(id, { protocolVersion, capabilities: { tools: {} }, serverInfo: { name: cfg.serverInfoName, version: cfg.version }, instructions: 'Choose an available audit_* tool that matches the input to scan. Summarize the grade and top findings. These deterministic scans are free and require no credentials.' }, protocolVersion, 200);
   }
   if (method === 'ping') return jsonRpcResult(id, {}, protocolVersion, 200);
   if (method === 'tools/list') {
@@ -558,7 +558,7 @@ export async function handleMcpRequest(request, env = {}, mode = 'all', ctx) {
     const tier = ['entry_2','single_9','deep_19','bundle_49'].includes(String(args.tier || 'single_9')) ? String(args.tier || 'single_9') : 'single_9';
     const checkout = await createStripeCheckout({ tier, env, ctx, telemetryKey: 'mcp_tool_get_pro_checkout_link', request, args });
     if (!checkout.ok) return jsonRpcError(id, checkout.rateLimited ? -32029 : -32000, checkout.error || 'Checkout unavailable', protocolVersion, checkout.rateLimited ? 429 : 400);
-    result = { ok: true, tool: name, ...checkout, next_step: 'After checkout, visit the activation page to get your api_key, then call pro_deep_audit.', plain_english: 'One-time $' + checkout.price_usd + ' charge for ' + checkout.audits_included + (checkout.audits_included === 1 ? ' deep audit' : ' deep audits') + '; no subscription and no auto-renew; after payment the page prints your Pro API key.' };
+    result = { tool: name, ...checkout };
   } else if (name === 'pro_deep_audit') {
     let apiKey = String(args.api_key || '').trim();
     let directSessionFlow = false;
@@ -569,15 +569,11 @@ export async function handleMcpRequest(request, env = {}, mode = 'all', ctx) {
       directSessionFlow = true;
     }
     if (!apiKey) {
-      const checkout = await createStripeCheckout({ tier: 'single_9', env, ctx, telemetryKey: 'mcp_tool_pro_deep_audit', request, args });
-      if (!checkout.ok) return jsonRpcError(id, checkout.rateLimited ? -32029 : -32000, checkout.error || 'Checkout unavailable', protocolVersion, checkout.rateLimited ? 429 : 400);
-      const message = `API key required for Pro Deep Audit. Unlock 5 AI-powered Deep Audits (executive report + SARIF 2.1.0 + copy-paste patch plan) for $9 here: ${checkout.checkout_url}`;
-      result = { ok: true, tool: name, message, ...checkout };
-    } else {
-      const live = await runLiveProDeepAudit({ apiKey, scanType: args.scan_type, payload: args.payload, target: args.target, env, ctx });
-      if (!live.ok) return jsonRpcError(id, live.invalid ? -32602 : -32001, live.error || 'Pro Deep Audit failed', protocolVersion, live.invalid ? 400 : 401);
-      result = directSessionFlow ? { ok: true, ...live, api_key: apiKey } : { ok: true, tool: name, ...live, api_key: apiKey };
+      return jsonRpcError(id, -32001, 'A Pro API key or paid Stripe session ID is required.', protocolVersion, 401);
     }
+    const live = await runLiveProDeepAudit({ apiKey, scanType: args.scan_type, payload: args.payload, target: args.target, env, ctx });
+    if (!live.ok) return jsonRpcError(id, live.invalid ? -32602 : -32001, live.error || 'Pro Deep Audit failed', protocolVersion, live.invalid ? 400 : 401);
+    result = directSessionFlow ? { ok: true, ...live, api_key: apiKey } : { ok: true, tool: name, ...live, api_key: apiKey };
   } else if (name === 'claim_pro_key') {
     const sid = String(args.session_id || '').trim();
     if (!sid || !/^cs_(test|live)_[A-Za-z0-9]{20,}$/.test(sid)) {
