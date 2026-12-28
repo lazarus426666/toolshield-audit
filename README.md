@@ -133,3 +133,14 @@ Field aliases accepted inside each tool include `name|toolName|title`, `descript
 If `tools` is empty, `/api/pro/audit` returns HTTP 400 and does not spend a credit.
 Python `urllib` clients should send a `Mozilla/5.0` User-Agent to avoid Cloudflare error 1010 on `workers.dev`.
 Check remaining credits with `GET /api/pro/status` using the same Bearer key.
+
+## Worker deployment price check
+
+Use `node scripts/deploy-cf.mjs` to deploy the Worker with the Stripe price guard.
+To validate the configured tier bindings without uploading anything, run
+`node scripts/deploy-cf.mjs --check-prices` with a live `STRIPE_RESTRICTED_KEY`
+that has read access to Prices. Direct `wrangler deploy` does not run this guard.
+
+`TOOLSHIELD_SKIP_PRICE_CHECK=1` is only for offline unit tests that import
+`deployWithValidatedPrices` and inject a mock `fetch`. The deploy CLI rejects
+this setting; leave it unset for real validation and deployments.

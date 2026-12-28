@@ -41,21 +41,23 @@ export function resolveDeployPriceBindings(cfg) {
   return bindings;
 }
 
-// Prices and expected tiers are in binding order. Return only safe diagnostics.
+// All advertised tiers use Checkout payment mode. Return only safe diagnostics.
+export function validateTierPrice(price, { text, unitAmount }) {
+  if (!price) return ['Stripe price unavailable'];
+  const errors = [];
+  if (price.id !== text) errors.push('price ID does not match binding');
+  if (price.active !== true) errors.push('expected active price');
+  if (price.livemode !== true) errors.push('expected live-mode price');
+  if (price.currency !== 'usd') errors.push('expected USD currency');
+  if (price.unit_amount !== unitAmount) errors.push(`expected unit_amount of ${unitAmount} cents`);
+  if (price.type !== 'one_time') errors.push('expected one_time price type');
+  if (price.recurring != null) errors.push('expected no recurring configuration');
+  return errors;
+}
+
+// Prices and expected tiers are in binding order.
 export function validateTierPrices(prices, expectedTiers) {
-  return expectedTiers.map(({ name, text, unitAmount }, i) => {
-    const price = prices[i];
-    const errors = [];
-    if (!price) return { name, errors: ['Stripe price unavailable'] };
-    if (price.id !== text) errors.push('price ID does not match binding');
-    if (price.active !== true) errors.push('expected active price');
-    if (price.livemode !== true) errors.push('expected live-mode price');
-    if (price.currency !== 'usd') errors.push('expected USD currency');
-    if (price.unit_amount !== unitAmount) errors.push(`expected unit_amount of ${unitAmount} cents`);
-    if (price.type !== 'one_time') errors.push('expected one_time price type');
-    if (price.recurring != null) errors.push('expected no recurring configuration');
-    return { name, errors };
-  });
+  return expectedTiers.map((tier, i) => ({ name: tier.name, errors: validateTierPrice(prices[i], tier) }));
 }
 
 export async function loadDeployConfig(path) {

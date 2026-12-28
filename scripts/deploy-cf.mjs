@@ -2,10 +2,19 @@ import { readFile, readdir } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { loadDeployConfig, PRICE_BINDING_SPECS, resolveDeployPriceBindings, validateTierPrices } from './deploy-price-config.mjs';
 
-async function checkStripePrices(bindings, key, fetchImpl) {
-  if (!key) {
+export { validateTierPrice } from './deploy-price-config.mjs';
+
+const OFFLINE_SKIP = 'TOOLSHIELD_SKIP_PRICE_CHECK';
+
+async function checkStripePrices(bindings, rawKey, fetchImpl) {
+  const key = typeof rawKey === 'string' ? rawKey.trim() : '';
+  if (rawKey == null || (typeof rawKey === 'string' && !key)) {
     const tiers = bindings.map(({ name, text }) => `${name} (${text})`).join(', ');
     throw new Error(`Cannot validate ${tiers}: STRIPE_RESTRICTED_KEY is not set`);
+  }
+
+  if (!/^rk_live_[A-Za-z0-9]+$/.test(key)) {
+    throw new Error('Cannot validate Stripe prices: STRIPE_RESTRICTED_KEY must be a live Stripe restricted key (rk_live_ prefix)');
   }
 
   const expectedTiers = bindings.map((binding, i) => ({ ...binding, unitAmount: PRICE_BINDING_SPECS[i].unitAmount }));
@@ -43,16 +52,18 @@ async function checkStripePrices(bindings, key, fetchImpl) {
 }
 
 export async function deployWithValidatedPrices(cfg, {
-  env = process.env, fetchImpl = globalThis.fetch, checkOnly = false, skipStripePriceCheck = false
+  env = process.env, fetchImpl = globalThis.fetch, checkOnly = false
 } = {}) {
-  if (checkOnly && skipStripePriceCheck) {
-    throw new Error('--check-prices and --skip-stripe-price-check cannot be combined');
+  const skipStripePriceCheck = env[OFFLINE_SKIP] === '1';
+  // Only an offline test of the imported function may substitute a mock upload.
+  if (skipStripePriceCheck && (checkOnly || typeof fetchImpl !== 'function' || fetchImpl === globalThis.fetch)) {
+    throw new Error(`${OFFLINE_SKIP}=1 is only for offline unit tests with an injected mock fetch and cannot be used with --check-prices`);
   }
   const priceBindings = resolveDeployPriceBindings(cfg);
   if (skipStripePriceCheck) {
-    console.warn('WARNING: Skipping Stripe price validation (--skip-stripe-price-check)');
+    console.warn(`WARNING: Skipping Stripe price validation for offline unit tests (${OFFLINE_SKIP}=1)`);
   } else {
-    await checkStripePrices(priceBindings, env.STRIPE_RESTRICTED_KEY?.trim(), fetchImpl);
+    await checkStripePrices(priceBindings, env.STRIPE_RESTRICTED_KEY, fetchImpl);
   }
   if (!checkOnly) await deploy(cfg, priceBindings, env, fetchImpl);
 }
@@ -60,9 +71,11 @@ export async function deployWithValidatedPrices(cfg, {
 async function main() {
   const args = process.argv.slice(2);
   const checkOnly = args[0] === '--check-prices';
-  const skipStripePriceCheck = args[0] === '--skip-stripe-price-check';
-  if (args.length > 1 || (args.length === 1 && !checkOnly && !skipStripePriceCheck)) {
-    throw new Error('Usage: node scripts/deploy-cf.mjs [--check-prices | --skip-stripe-price-check]');
+  if (args.length > 1 || (args.length === 1 && !checkOnly)) {
+    throw new Error('Usage: node scripts/deploy-cf.mjs [--check-prices]');
+  }
+  if (process.env[OFFLINE_SKIP] === '1') {
+    throw new Error(`${OFFLINE_SKIP}=1 is only for offline unit tests; unset it before running the deploy script`);
   }
   const cfgPath = process.env.TOOLSHIELD_DEPLOY_CONFIG || '/srv/workspace/TOOLSHIELD_DEPLOY.json';
   let cfg;
@@ -71,7 +84,7 @@ async function main() {
   } catch {
     throw new Error('Cannot read deploy config or parse it as JSON');
   }
-  await deployWithValidatedPrices(cfg, { checkOnly, skipStripePriceCheck });
+  await deployWithValidatedPrices(cfg, { checkOnly });
 }
 
 async function deploy(cfg, priceBindings, env, fetchImpl) {
