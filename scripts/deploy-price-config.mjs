@@ -53,6 +53,7 @@ export function validateTierPrices(prices, expectedTiers) {
     if (price.currency !== 'usd') errors.push('expected USD currency');
     if (price.unit_amount !== unitAmount) errors.push(`expected unit_amount of ${unitAmount} cents`);
     if (price.type !== 'one_time') errors.push('expected one_time price type');
+    if (price.recurring != null) errors.push('expected no recurring configuration');
     return { name, errors };
   });
 }
