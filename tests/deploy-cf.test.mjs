@@ -67,6 +67,10 @@ test('checks each configured Stripe price before uploading the same four binding
 
 for (const [label, respond, reason] of [
   ['wrong amount', price => Response.json({ ...price, unit_amount: 900 }), /200 cents/],
+  ['inactive price', price => Response.json({ ...price, active: false }), /expected active price/],
+  ['test-mode price', price => Response.json({ ...price, livemode: false }), /expected live-mode price/],
+  ['wrong currency', price => Response.json({ ...price, currency: 'eur' }), /expected USD currency/],
+  ['missing price', () => Response.json({}, { status: 404 }), /HTTP 404/],
   ['recurring config', price => Response.json({ ...price, recurring: {} }), /no recurring configuration/],
   ['HTTP 403', () => Response.json({ error: env.STRIPE_RESTRICTED_KEY }, { status: 403 }), /HTTP 403/],
   ['HTTP 201', price => Response.json(price, { status: 201 }), /HTTP 201/],
@@ -90,4 +94,27 @@ test('blocks all requests if the Stripe key is missing', async () => {
   await assert.rejects(deployWithValidatedPrices(cfg, { env: { ...env, STRIPE_RESTRICTED_KEY: '' }, fetchImpl }),
     /STRIPE_PRICE_ENTRY_2 \(price_Entry\).*STRIPE_RESTRICTED_KEY is not set/);
   assert.equal(lookups.length + uploads.length, 0);
+});
+
+
+test('check-only mode performs four Stripe lookups without Cloudflare credentials or requests', async () => {
+  const { fetchImpl, lookups, uploads } = makeFetch();
+  await deployWithValidatedPrices(cfg, {
+    env: { STRIPE_RESTRICTED_KEY: env.STRIPE_RESTRICTED_KEY }, fetchImpl, checkOnly: true
+  });
+  assert.equal(lookups.length, 4);
+  assert.equal(uploads.length, 0);
+});
+
+test('explicit skip bypasses Stripe but still requires valid local bindings', async () => {
+  const { fetchImpl, lookups, uploads } = makeFetch();
+  const options = { env: { ...env, STRIPE_RESTRICTED_KEY: '' }, fetchImpl, skipStripePriceCheck: true };
+  await deployWithValidatedPrices(cfg, options);
+  assert.equal(lookups.length, 0);
+  assert.equal(uploads.length, 1);
+  await assert.rejects(deployWithValidatedPrices({ ...cfg, stripe_price_entry_2: '' }, options),
+    /Missing required deployment pricing key for STRIPE_PRICE_ENTRY_2/);
+  await assert.rejects(deployWithValidatedPrices(cfg, { ...options, checkOnly: true }), /cannot be combined/);
+  assert.equal(lookups.length, 0);
+  assert.equal(uploads.length, 1);
 });

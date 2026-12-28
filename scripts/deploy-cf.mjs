@@ -43,17 +43,27 @@ async function checkStripePrices(bindings, key, fetchImpl) {
 }
 
 export async function deployWithValidatedPrices(cfg, {
-  env = process.env, fetchImpl = globalThis.fetch, checkOnly = false
+  env = process.env, fetchImpl = globalThis.fetch, checkOnly = false, skipStripePriceCheck = false
 } = {}) {
+  if (checkOnly && skipStripePriceCheck) {
+    throw new Error('--check-prices and --skip-stripe-price-check cannot be combined');
+  }
   const priceBindings = resolveDeployPriceBindings(cfg);
-  await checkStripePrices(priceBindings, env.STRIPE_RESTRICTED_KEY?.trim(), fetchImpl);
+  if (skipStripePriceCheck) {
+    console.warn('WARNING: Skipping Stripe price validation (--skip-stripe-price-check)');
+  } else {
+    await checkStripePrices(priceBindings, env.STRIPE_RESTRICTED_KEY?.trim(), fetchImpl);
+  }
   if (!checkOnly) await deploy(cfg, priceBindings, env, fetchImpl);
 }
 
 async function main() {
   const args = process.argv.slice(2);
-  const checkOnly = args.length === 1 && args[0] === '--check-prices';
-  if (args.length && !checkOnly) throw new Error('Usage: node scripts/deploy-cf.mjs [--check-prices]');
+  const checkOnly = args[0] === '--check-prices';
+  const skipStripePriceCheck = args[0] === '--skip-stripe-price-check';
+  if (args.length > 1 || (args.length === 1 && !checkOnly && !skipStripePriceCheck)) {
+    throw new Error('Usage: node scripts/deploy-cf.mjs [--check-prices | --skip-stripe-price-check]');
+  }
   const cfgPath = process.env.TOOLSHIELD_DEPLOY_CONFIG || '/srv/workspace/TOOLSHIELD_DEPLOY.json';
   let cfg;
   try {
@@ -61,7 +71,7 @@ async function main() {
   } catch {
     throw new Error('Cannot read deploy config or parse it as JSON');
   }
-  await deployWithValidatedPrices(cfg, { checkOnly });
+  await deployWithValidatedPrices(cfg, { checkOnly, skipStripePriceCheck });
 }
 
 async function deploy(cfg, priceBindings, env, fetchImpl) {
