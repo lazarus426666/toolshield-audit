@@ -46,13 +46,15 @@ function assertPricingSection(html, sectionLabel) {
   assert.equal(buttons.length, PAID_OFFERS.length, `${sectionLabel}: should render exactly three pricing buttons`);
   assert.deepEqual(buttons.map((button) => button.label), PAID_OFFERS.map((offer) => offer.label), `${sectionLabel}: checkout button labels should match expected paid offers once each`);
   if (sectionLabel === 'home') {
-    const purchaseExplanation = 'After checkout, return here and copy your Pro API key. Use it with the Pro audit API to run the audits in your pack.';
-    const explanationMatches = html.split(purchaseExplanation).length - 1;
-    assert.equal(explanationMatches, 1, 'home: should render the purchase explanation exactly once');
-    const explanationIndex = html.indexOf(purchaseExplanation);
-    assert.notEqual(explanationIndex, -1, 'home: should include the purchase explanation');
+    const explanations = [...html.matchAll(/<div id="proActivation">([^<]*)<\/div>/g)];
+    assert.equal(explanations.length, 1, 'home: should render one Pro activation panel');
+    const [explanation] = explanations;
+    assert.match(explanation[1], /After payment, ToolShield displays your Pro API key/);
+    assert.match(explanation[1], /The Deep Audit Runner uses it automatically in this browser/);
+    assert.match(explanation[1], /Bearer in the Authorization header/);
+    assert.match(explanation[1], /Your free report is not imported into Pro/);
     const firstButtonIndex = html.indexOf('Instant Deep Audit + Fix Patch — $9 for 5 Pro audits');
-    assert.ok(explanationIndex < firstButtonIndex, 'home: should place the purchase explanation before the pricing buttons');
+    assert.ok(explanation.index < firstButtonIndex, 'home: should place activation instructions before the pricing buttons');
   }
 
   const jsonLd = getJsonLd(html);

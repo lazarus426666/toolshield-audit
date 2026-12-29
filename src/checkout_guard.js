@@ -8,6 +8,10 @@ export function getCheckoutClientIp(request) {
   return forwarded.split(',')[0].trim().slice(0, 128) || 'unknown';
 }
 
+export function hasExplicitSyntheticFlag(request, payloadObj = {}) {
+  return request?.headers?.get?.('x-toolshield-synthetic') === '1' || payloadObj?.synthetic === true;
+}
+
 export function isSyntheticCheckoutRequest(request, payloadObj = {}) {
   const hdr = String(request?.headers?.get?.('x-toolshield-synthetic') || '').trim().toLowerCase();
   if (hdr === '1' || hdr === 'true') return true;

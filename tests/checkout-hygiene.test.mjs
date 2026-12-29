@@ -53,49 +53,41 @@ function makeCtx() {
   };
 }
 
-test('POST /api/checkout marks synthetic header, smoke target, and CLI UA separately in KV', async () => {
+test('POST /api/checkout marks explicit headers, smoke target, and curl/bot UAs as synthetic', async () => {
   const captured = [];
   const restore = mockStripeFetch(captured);
   try {
     const env = makeEnv();
     const ctx = makeCtx();
 
-    const r1 = await handleRequest(new Request('https://app.toolshield-audit.workers.dev/api/checkout', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-toolshield-synthetic': '1', 'user-agent': 'Mozilla/5.0' },
-      body: JSON.stringify({ tier: 'single_9', target: 'my-real-repo' }),
-    }), env, ctx);
-    assert.equal(r1.status, 200);
-
-    const r2 = await handleRequest(new Request('https://app.toolshield-audit.workers.dev/api/checkout', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0' },
-      body: JSON.stringify({ tier: 'single_9', target: 'live-smoke' }),
-    }), env, ctx);
-    assert.equal(r2.status, 200);
-
-    const r3 = await handleRequest(new Request('https://app.toolshield-audit.workers.dev/api/checkout', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'user-agent': 'curl/8.0.1' },
-      body: JSON.stringify({ tier: 'single_9', target: 'normal-app' }),
-    }), env, ctx);
-    assert.equal(r3.status, 200);
-
-    await ctx.flush();
-    assert.equal(captured.length, 3);
-    for (const c of captured) {
-      assert.equal(c.params.get('metadata[synthetic]'), 'true');
+    const cases = [
+      { name: 'explicit header', headers: { 'x-toolshield-synthetic': '1' } },
+      { name: 'legacy header', headers: { 'x-toolshield-synthetic': 'TRUE' } },
+      { name: 'smoke target', target: 'live-smoke' },
+      { name: 'curl UA', headers: { 'user-agent': 'curl/8.0.1' } },
+      { name: 'bot UA', headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1)' } },
+    ];
+    for (const [index, { name, headers, target = 'normal-app' }] of cases.entries()) {
+      const res = await handleRequest(new Request('https://app.toolshield-audit.workers.dev/api/checkout', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0', ...headers },
+        body: JSON.stringify({ tier: 'single_9', target }),
+      }), env, ctx);
+      assert.equal(res.status, 200, name);
+      await ctx.flush();
+      assert.equal(captured.length, index + 1, name);
+      assert.equal(captured[index].params.get('metadata[synthetic]'), 'true', name);
     }
 
-    assert.equal(await env.AUDIT_KV.get('stats:synthetic_checkout_starts'), '3');
-    assert.equal(await env.AUDIT_KV.get('stats:synthetic_checkouts'), '3');
+    assert.equal(await env.AUDIT_KV.get('stats:synthetic_checkout_starts'), String(cases.length));
+    assert.equal(await env.AUDIT_KV.get('stats:synthetic_checkouts'), String(cases.length));
     assert.equal(await env.AUDIT_KV.get('stats:checkout_starts'), null);
     assert.equal(await env.AUDIT_KV.get('stats:checkouts'), null);
 
     const statsRes = await handleRequest(new Request('https://app.toolshield-audit.workers.dev/api/stats'), env, ctx);
     const stats = await statsRes.json();
-    assert.equal(stats.synthetic_checkout_starts, 3);
-    assert.equal(stats.synthetic_checkouts, 3);
+    assert.equal(stats.synthetic_checkout_starts, cases.length);
+    assert.equal(stats.synthetic_checkouts, cases.length);
     assert.equal(stats.checkout_starts, 0);
     assert.equal(stats.checkouts, 0);
     assert.equal(stats.checkout_rate_limited, 0);

@@ -40,11 +40,12 @@ test('homepage shows copy-ready MCP setup without replacing the existing scan CT
   assert.ok(html.includes(`<p>${APP_URL}/mcp</p>`));
   const hero = html.match(/<section class="panel hero">([\s\S]*?)<\/section>/);
   assert.ok(hero);
-  assert.match(hero[1], /href="#free-scan"[^>]*>Paste JSON — run a free scan<\/a>/);
+  assert.match(hero[1], /href="#free-scan"[^>]*>Scan my config<\/a>/);
+  assert.match(hero[1], /id="fsSample">Demo scan \(sample data\)<\/button>/);
   assert.match(hero[1], /href="\/pricing">Get 1 Pro audit — \$2 one-time<\/a>/);
   assert.match(hero[1], /href="#pro">See the \$9 pack — 5 Pro audits<\/a>/);
   assert.ok(html.indexOf('<section id="free-scan"') < setup.index);
-  assert.match(html, /<button class="cta" type="submit" id="fsBtn">Run free scan<\/button>/);
+  assert.match(html, /<button class="cta" type="submit" id="fsBtn" aria-describedby="scan-data-note">Scan my config<\/button>/);
 });
 
 test('/docs shows the copy-ready Claude Code quickstart and one-time price', async () => {

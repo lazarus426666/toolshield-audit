@@ -138,19 +138,28 @@ test('/api/free-scan returns report identifiers without upsell and keeps email o
   assert.equal('upsell' in data, false);
 });
 
-test('synthetic sample scans do not count as buyer sample starts', async () => {
-  const testEnv = env();
-  const response = await handleRequest(new Request('https://x/api/free-scan', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-toolshield-synthetic': '1' },
-    body: JSON.stringify({ payload: '{"tools":[]}', sample: true }),
-  }), testEnv);
-  assert.equal(response.status, 200);
-  const stats = await (await handleRequest(new Request('https://x/api/stats'), testEnv)).json();
-  assert.equal(stats.sample_scan_starts, 0);
-  assert.equal(stats.free_scan_started, 0);
-  assert.equal(stats.synthetic_free_scans, 1);
-});
+for (const { name, headers, body, synthetic = false } of [
+  { name: 'an unmarked browser request' },
+  { name: 'the explicit synthetic header', headers: { 'x-toolshield-synthetic': '1' }, synthetic: true },
+  { name: 'the explicit synthetic body flag', body: { synthetic: true }, synthetic: true },
+  { name: 'unmarked checkout UA and target heuristics', headers: { 'user-agent': 'curl/8.0.1' }, body: { target: 'live-smoke' } },
+  { name: 'non-marker values', headers: { 'x-toolshield-synthetic': 'true' }, body: { synthetic: 'true' } },
+]) {
+  test(`POST /api/free-scan counts a sample scan with ${name} as ${synthetic ? 'synthetic' : 'real'}`, async () => {
+    const testEnv = env();
+    const response = await handleRequest(new Request('https://x/api/free-scan', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0', ...headers },
+      body: JSON.stringify({ payload: '{"tools":[]}', sample: true, ...body }),
+    }), testEnv);
+    assert.equal(response.status, 200);
+    const stats = await (await handleRequest(new Request('https://x/api/stats'), testEnv)).json();
+    for (const counter of ['sample_scan_starts', 'free_scan_started', 'free_scans', 'free_scan_completed']) {
+      assert.equal(stats[counter], synthetic ? 0 : 1, counter);
+    }
+    assert.equal(stats.synthetic_free_scans, synthetic ? 1 : 0);
+  });
+}
 
 test('sample scans still succeed when the sample counter write fails', async () => {
   const testEnv = env();

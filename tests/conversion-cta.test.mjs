@@ -34,9 +34,9 @@ test('hero free scan link appears before both paid CTAs', () => {
   assert.deepEqual(links, ['#free-scan', '/pricing', '#pro']);
 });
 
-test('hero leads with the sample scan and keeps the paste-JSON and paid CTAs secondary', () => {
+test('hero leads with the personal scan and keeps the demo and paid CTAs secondary', () => {
   const actions = heroActions();
-  assert.match(actions, /^\s*<button class="cta" type="button" id="fsSample">Run a sample scan — no sample file needed<\/button>\s*<a class="secondary" id="hero-free-scan" href="#free-scan">Paste JSON — run a free scan<\/a>/);
+  assert.match(actions, /^\s*<a class="cta" id="hero-free-scan" href="#free-scan">Scan my config<\/a>\s*<button class="secondary" type="button" id="fsSample">Demo scan \(sample data\)<\/button>/);
   assert.match(actions, /<a class="secondary" href="\/pricing">Get 1 Pro audit — \$2 one-time<\/a>/);
   assert.match(actions, /<a class="secondary" href="#pro">See the \$9 pack — 5 Pro audits<\/a>/);
 });
@@ -95,7 +95,7 @@ test('home page renders the sample CTA once and keeps the personal scan form', (
   const html = renderHomePage('https://example.com');
   assert.equal([...html.matchAll(/id="fsSample"/g)].length, 1);
   assert.match(html, /<section id="free-scan" class="panel"><h2>Free MCP config scan<\/h2><form id="free-scan-form" novalidate><label for="fsInput"/);
-  assert.match(html, /<textarea id="fsInput"[^>]*aria-describedby="scan-data-note"[^>]*><\/textarea><p id="scan-data-note">[\s\S]*?<button class="cta" type="submit" id="fsBtn">Run free scan<\/button>/);
+  assert.match(html, /<textarea id="fsInput"[^>]*aria-describedby="scan-data-note"[^>]*><\/textarea><p id="scan-data-note">[\s\S]*?<button class="cta" type="submit" id="fsBtn" aria-describedby="scan-data-note">Scan my config<\/button>/);
 });
 
 test('unpaid pro_session shows honest unpaid message and not activation copy', async () => {
