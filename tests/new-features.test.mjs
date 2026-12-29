@@ -138,7 +138,7 @@ test('/api/free-scan returns report identifiers without upsell and keeps email o
   assert.equal('upsell' in data, false);
 });
 
-test('successful free scans persist supplied email to both localStorage keys and allow no email', async () => {
+test('free scan form persists supplied email and runs the sample without email', async () => {
   const origin = 'https://example.com';
   const testEnv = env();
   const response = await handleRequest(new Request(origin), testEnv);
@@ -165,7 +165,8 @@ test('successful free scans persist supplied email to both localStorage keys and
     },
   });
 
-  const submit = elements.get('free-scan-form').listeners.get('submit');
+  const form = elements.get('free-scan-form');
+  const submit = form.listeners.get('submit');
   assert.equal(typeof submit, 'function');
   const payload = '{"tools":[]}';
   elements.get('fsInput').value = payload;
@@ -179,9 +180,17 @@ test('successful free scans persist supplied email to both localStorage keys and
 
   storage.clear();
   emailField.value = '';
-  await submit({ preventDefault() {} });
+  const input = elements.get('fsInput');
+  input.value = '';
+  let sampleSubmission;
+  form.requestSubmit = () => { sampleSubmission = submit({ preventDefault() {} }); };
+  const clickSample = elements.get('fsSample').listeners.get('click');
+  assert.equal(typeof clickSample, 'function');
+  clickSample();
+  await sampleSubmission;
   assert.equal(elements.get('fsStatus').textContent, 'Scan complete.');
-  assert.deepEqual(requests[1], { url: '/api/free-scan', method: 'POST', body: { payload } });
+  assert.ok(JSON.parse(input.value).tools.length > 0);
+  assert.deepEqual(requests[1], { url: '/api/free-scan', method: 'POST', body: { payload: input.value } });
   assert.equal(storage.size, 0);
 });
 

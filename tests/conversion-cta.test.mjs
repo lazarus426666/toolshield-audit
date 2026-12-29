@@ -86,6 +86,13 @@ test('free scan section renders between the hero preview and the Pro section', (
   assert.match(html.slice(free, pro), /<form id="free-scan-form"/);
 });
 
+test('home page offers one sample scan directly above the paste field', () => {
+  const html = renderHomePage('https://example.com');
+  assert.equal([...html.matchAll(/id="fsSample"/g)].length, 1);
+  assert.match(html, /<h2>Free MCP config scan<\/h2><form id="free-scan-form" novalidate><div class="actions"><button class="secondary" type="button" id="fsSample">Run a sample scan — no file needed<\/button><\/div><label for="fsInput"/);
+  assert.match(html, /<textarea id="fsInput"[^>]*aria-describedby="scan-data-note"[^>]*><\/textarea><p id="scan-data-note">[\s\S]*?<button class="cta" type="submit" id="fsBtn">Run free scan<\/button>/);
+});
+
 test('unpaid pro_session shows honest unpaid message and not activation copy', async () => {
   globalThis.fetch = async (url) => {
     if (String(url).includes('https://api.stripe.com/v1/checkout/sessions/cs_test_abcdefghijklmnopqrstuvwx')) {
