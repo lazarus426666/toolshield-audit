@@ -52,8 +52,8 @@ export function renderMcpQuickstart({ pricing = false, docs = false } = {}) {
 }
 
 export function renderHomePage(origin=APP_URL){return layout('ToolShield Audit','Deterministic MCP and AI agent security scanner with a free live scan plus paid deep audits, fix patches, and reusable audit credits for MCP tools and configs.',`<section class="panel hero"><div><h1>Find risky instructions in your MCP tools</h1><p>ToolShield scans MCP tool definitions for prompt injection, overly broad capabilities, and configuration risks. Get a score, a grade, and findings you can review right away.</p><div class="actions">
-  <a class="cta" id="hero-free-scan" href="#free-scan">Paste JSON — run a free scan</a>
-  <button class="secondary" type="button" id="fsSample">Run a sample scan — no file needed</button>
+  <button class="cta" type="button" id="fsSample">Run a sample scan — no sample file needed</button>
+  <a class="secondary" id="hero-free-scan" href="#free-scan">Paste JSON — run a free scan</a>
   <a class="secondary" href="/pricing">Get 1 Pro audit — $2 one-time</a>
   <a class="secondary" href="#pro">See the $9 pack — 5 Pro audits</a>
 </div></div><aside class="sample-preview" aria-labelledby="sample-preview-heading"><h2 id="sample-preview-heading">Sample free scan result</h2><p><strong>88/100 · Grade B · 1 high finding</strong></p><p><code>TS-INJ-006</code> — Natural-language prompt injection in tool description</p><p><a href="/sample-report">See what a Pro remediation report adds</a></p></aside></section><section id="free-scan" class="panel"><h2>Free MCP config scan</h2><form id="free-scan-form" novalidate><label for="fsInput">Paste an MCP tool manifest or <code>tools/list</code> JSON</label><textarea id="fsInput" class="editor" rows="6" placeholder='{"tools":[…]}' aria-describedby="scan-data-note" spellcheck="false"></textarea><p id="scan-data-note"><small>Remove secrets before pasting. Anyone with the report link can view findings, which may include excerpts. Report links are kept for 14 days.</small></p><div class="actions"><button class="cta" type="submit" id="fsBtn">Run free scan</button></div><details><summary>Add an email for follow-up (optional)</summary><label for="free-scan-email">Work email (optional) — for follow-up on your report and fixes</label><input type="email" name="email" id="free-scan-email" autocomplete="email" placeholder="you@company.com"></details></form><p id="fsStatus" role="status"></p><div id="fsOut" class="mono" tabindex="-1" hidden></div><p id="fsReportLink" class="actions" hidden style="display:none"><a id="fsReportUrl" target="_blank" rel="noopener">Your report link</a><button id="fsCopyReport" class="secondary" type="button">Copy link</button></p><p id="fsPricingCta" hidden>Need CI-ready SARIF and blocking checks? <a href="/pricing">See the $9 one-time Pro pack (5 audits) &rarr;</a></p><div id="fsUpgrade" class="panel" hidden><strong>Get a prioritized fix plan with Pro</strong><p>Go beyond the findings with a deeper audit, a remediation report, and a suggested patch and CI workflow. One audit costs $2, with no subscription.</p><a class="cta" href="/pricing">See Pro options from $2</a></div></section>
@@ -71,6 +71,7 @@ export function renderHomePage(origin=APP_URL){return layout('ToolShield Audit',
   const reportUrl = byId('fsReportUrl');
   const pricingCta = byId('fsPricingCta');
   const upgrade = byId('fsUpgrade');
+  let submittingSample = false;
   byId('hero-free-scan').addEventListener('click', (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
     input.focus({ preventScroll: true });
@@ -78,7 +79,12 @@ export function renderHomePage(origin=APP_URL){return layout('ToolShield Audit',
   sample.addEventListener('click', () => {
     input.value = ${JSON.stringify(FREE_MCP_SAMPLE)};
     byId('free-scan').scrollIntoView();
-    form.requestSubmit();
+    submittingSample = true;
+    try {
+      form.requestSubmit();
+    } finally {
+      submittingSample = false;
+    }
   });
   byId('fsCopyReport').addEventListener('click', async () => {
     try {
@@ -104,7 +110,7 @@ export function renderHomePage(origin=APP_URL){return layout('ToolShield Audit',
     button.disabled = sample.disabled = true;
     status.textContent = 'Scanning…';
     try {
-      const response = await fetch('/api/free-scan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ payload, ...(contact ? { email: contact } : {}) }) });
+      const response = await fetch('/api/free-scan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ payload, ...(contact ? { email: contact } : {}), ...(submittingSample ? { sample: true } : {}) }) });
       const data = await response.json();
       if (!response.ok || !data.ok) throw new Error(data.error || 'Request failed');
       if (contact) {

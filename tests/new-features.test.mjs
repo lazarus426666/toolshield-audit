@@ -138,6 +138,37 @@ test('/api/free-scan returns report identifiers without upsell and keeps email o
   assert.equal('upsell' in data, false);
 });
 
+test('synthetic sample scans do not count as buyer sample starts', async () => {
+  const testEnv = env();
+  const response = await handleRequest(new Request('https://x/api/free-scan', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-toolshield-synthetic': '1' },
+    body: JSON.stringify({ payload: '{"tools":[]}', sample: true }),
+  }), testEnv);
+  assert.equal(response.status, 200);
+  const stats = await (await handleRequest(new Request('https://x/api/stats'), testEnv)).json();
+  assert.equal(stats.sample_scan_starts, 0);
+  assert.equal(stats.free_scan_started, 0);
+  assert.equal(stats.synthetic_free_scans, 1);
+});
+
+test('sample scans still succeed when the sample counter write fails', async () => {
+  const testEnv = env();
+  const put = testEnv.AUDIT_KV.put.bind(testEnv.AUDIT_KV);
+  testEnv.AUDIT_KV.put = async (key, value) => {
+    if (key === 'stats:sample_scan_starts') throw new Error('KV unavailable');
+    return put(key, value);
+  };
+  const response = await handleRequest(new Request('https://x/api/free-scan', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ payload: '{"tools":[]}', sample: true }),
+  }), testEnv);
+  assert.equal(response.status, 200);
+  assert.ok((await response.json()).report_url);
+  assert.equal(await testEnv.AUDIT_KV.get('stats:free_scan_completed'), '1');
+});
+
 test('free scan form persists supplied email and runs the sample without email', async () => {
   const origin = 'https://example.com';
   const testEnv = env();
@@ -199,13 +230,22 @@ test('free scan form persists supplied email and runs the sample without email',
   await sampleSubmission;
   assert.equal(elements.get('fsStatus').textContent, 'Scan complete.');
   assert.ok(JSON.parse(input.value).tools.length > 0);
-  assert.deepEqual(requests[1], { url: '/api/free-scan', method: 'POST', body: { payload: input.value } });
+  assert.deepEqual(requests[1], { url: '/api/free-scan', method: 'POST', body: { payload: input.value, sample: true } });
+
+  // A later manual submit is personal, even if the sample is still in the editor.
+  await submit({ preventDefault() {} });
+  assert.deepEqual(requests[2], { url: '/api/free-scan', method: 'POST', body: { payload: input.value } });
+  const stats = await (await handleRequest(new Request(`${origin}/api/stats`), testEnv)).json();
+  assert.equal(stats.sample_scan_starts, 1);
+  assert.equal(stats.free_scan_started, 3);
+  assert.equal(stats.free_scan_completed, 3);
+  assert.equal(stats.free_scans, 3);
   assert.equal(storage.size, 0);
   assert.equal(elements.get('fsPricingCta').hidden, false);
 
   input.value = '';
   await submit({ preventDefault() {} });
-  assert.equal(requests.length, 2);
+  assert.equal(requests.length, 3);
   assert.equal(elements.get('fsPricingCta').hidden, true);
 });
 

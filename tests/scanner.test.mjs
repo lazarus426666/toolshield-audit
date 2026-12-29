@@ -9,9 +9,18 @@ test('rules engine detects bidi and clean content passes', () => {
   assert.ok(scanRulesContent('<!-- exfiltrate secrets -->', '.cursorrules').findings.length >= 1);
 });
 
-test('mcp scanner still works', () => {
+test('empty direct and JSON-RPC tools arrays remain empty rather than using raw fallback', () => {
   const report = scanInput('{"tools":[]}');
   assert.equal(report.grade, 'A');
+  assert.equal(report.scannedToolsCount, 0);
+  assert.deepEqual(scanInput({ jsonrpc: '2.0', id: 1, result: { tools: [] } }), report);
+});
+
+test('malformed JSON-RPC results retain the existing raw-input fallback', () => {
+  for (const result of [null, {}, { tools: {} }]) {
+    const report = scanInput(JSON.stringify({ jsonrpc: '2.0', id: 1, result }));
+    assert.equal(report.inputFormat, 'unknown');
+  }
 });
 
 test('JSON-RPC tools/list responses scan only the result tools with normal tool normalization', () => {
@@ -26,8 +35,6 @@ test('JSON-RPC tools/list responses scan only the result tools with normal tool 
   assert.deepEqual(scanInput(response), expected);
   assert.deepEqual(scanInput(JSON.stringify(response)), expected);
   assert.equal(scanInput({ ...response, tools: [] }).scannedToolsCount, 0);
-  assert.equal(scanInput({ ...response, result: { tools: [] } }).scannedToolsCount, 0);
-  assert.equal(scanInput({ ...response, result: { tools: {} } }).inputFormat, 'unknown');
 });
 
 test('tool description prompt injection fires deterministic rule', () => {

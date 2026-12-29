@@ -34,9 +34,9 @@ test('hero free scan link appears before both paid CTAs', () => {
   assert.deepEqual(links, ['#free-scan', '/pricing', '#pro']);
 });
 
-test('hero leads with the paste-JSON scan and keeps the sample and paid CTAs secondary', () => {
+test('hero leads with the sample scan and keeps the paste-JSON and paid CTAs secondary', () => {
   const actions = heroActions();
-  assert.match(actions, /^\s*<a class="cta" id="hero-free-scan" href="#free-scan">Paste JSON — run a free scan<\/a>\s*<button class="secondary" type="button" id="fsSample">Run a sample scan — no file needed<\/button>/);
+  assert.match(actions, /^\s*<button class="cta" type="button" id="fsSample">Run a sample scan — no sample file needed<\/button>\s*<a class="secondary" id="hero-free-scan" href="#free-scan">Paste JSON — run a free scan<\/a>/);
   assert.match(actions, /<a class="secondary" href="\/pricing">Get 1 Pro audit — \$2 one-time<\/a>/);
   assert.match(actions, /<a class="secondary" href="#pro">See the \$9 pack — 5 Pro audits<\/a>/);
 });
