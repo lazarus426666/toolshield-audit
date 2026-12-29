@@ -38,9 +38,13 @@ test('homepage shows copy-ready MCP setup without replacing the existing scan CT
   assert.ok(setup[1].includes(`<code>claude mcp add --transport http toolshield-audit ${APP_URL}/mcp</code>`));
   assert.match(setup[1], /Free scans, no API key/);
   assert.ok(html.includes(`<p>${APP_URL}/mcp</p>`));
-  assert.match(html, /href="#free-scan"[^>]*>Run the free scan — no signup needed<\/a>/);
-  assert.match(html, /href="\/pricing">\$2 one-time audit report — no subscription<\/a>/);
-  assert.match(html, /href="#pro"[^>]*>Scan my repo — \$9 full report<\/a>/);
+  const hero = html.match(/<section class="panel hero">([\s\S]*?)<\/section>/);
+  assert.ok(hero);
+  assert.match(hero[1], /href="#free-scan"[^>]*>Run free scan — no signup<\/a>/);
+  assert.match(hero[1], /href="\/pricing">Get 1 Pro audit — \$2 one-time<\/a>/);
+  assert.match(hero[1], /href="#pro">See the \$9 pack — 5 Pro audits<\/a>/);
+  assert.ok(html.indexOf('<section id="free-scan"') < setup.index);
+  assert.match(html, /<button class="cta" type="submit" id="fsBtn">Run free scan<\/button>/);
 });
 
 test('/docs shows the copy-ready Claude Code quickstart and one-time price', async () => {

@@ -57,17 +57,42 @@ function renderStaticPage(origin, path, title, description, body, meta = {}) {
 
 function renderPricingPage(origin) {
   const tiers = [
-    { title: 'Entry Deep Audit', price: '$2', audits: '1 audit', tier: 'entry_2' },
-    { title: 'Instant Deep Audit + Fix Patch', price: '$9', audits: '5 audits', tier: 'single_9' },
-    { title: 'Deep Audit', price: '$19', audits: '25 audits', tier: 'deep_19' },
-    { title: 'Bundle Pack', price: '$49', audits: '100 audits', tier: 'bundle_49' },
+    { title: 'Entry Deep Audit', price: '$2', tier: 'entry_2' },
+    { title: 'Instant Deep Audit + Fix Patch', price: '$9', tier: 'single_9' },
+    { title: 'Deep Audit', price: '$19', tier: 'deep_19' },
+    { title: 'Bundle Pack', price: '$49', tier: 'bundle_49' },
   ];
-  const cards = tiers.map((t) => {
-    const primary = t.tier === 'entry_2';
-    const ctaLabel = primary ? `Get 1 Pro audit — ${t.price} one-time, instant access` : undefined;
-    return `<div><div><strong>${t.audits}</strong></div>${pricingCard(t.title, t.price, t.tier, 'mcp', '', { primary, ctaLabel })}</div>`;
-  }).join('');
-  return renderStaticPage(origin, '/pricing', 'MCP Security Audit Pricing', 'Compare ToolShield Audit pricing for free scans and paid MCP security audit credits with instant remediation packs.', `<div class="panel"><h1>MCP Security Audit Pricing</h1><p><a href="/#free-scan">Free scan</a> · <a href="/#pro">Homepage pricing section</a></p><div class="cards">${cards}</div><div class="panel"><h2>Before you buy</h2><p>Each paid audit returns a deterministic findings report for the submitted MCP endpoint or config, delivered on the page immediately after payment completes.</p><p><a href="/sample-report">View a sample report</a> · <a href="/docs">Read the docs</a></p><p>Want to evaluate first? Run the free live scan on the <a href="/">homepage</a>.</p><p><a href="/directory">Browse the directory</a></p></div>${renderMcpQuickstart({ pricing: true })}</div>${checkoutScript('mcp')}`);
+  const entry = tiers[0];
+  const largerPacks = tiers.slice(1).map((tier) => pricingCard(tier.title, tier.price, tier.tier, 'mcp', '', { primary: false })).join('');
+  return renderStaticPage(origin, '/pricing', 'MCP Security Audit Pricing', 'Compare ToolShield free scans with one-time Pro audit credits and remediation packs.', `
+    <main>
+      <section class="panel">
+        <h1>MCP Security Audit Pricing</h1>
+        <p>Use the free scan to find issues. Use Pro when you want a prioritized fix plan and files to help you act on it.</p>
+        <table class="value-table">
+          <caption>Free scan vs. Pro audit</caption>
+          <thead><tr><th scope="col">Included</th><th scope="col">Free</th><th scope="col">Pro</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Security scan</th><td>Static checks, score, grade, and findings</td><td>Static checks plus deeper analysis and prioritized fixes</td></tr>
+            <tr><th scope="row">Deliverables</th><td>Shareable findings report</td><td>Remediation report, SARIF, suggested patch, and CI workflow</td></tr>
+            <tr><th scope="row">Price and access</th><td>$0, no account or key</td><td>From $2 one-time; includes a Pro API key</td></tr>
+          </tbody>
+        </table>
+        <p><a href="/#free-scan">Run a free scan</a></p>
+        ${pricingCard(entry.title, entry.price, entry.tier, 'mcp', '', { primary: true, ctaLabel: 'Get 1 Pro audit — $2 one-time, instant access' })}
+        <details><summary>Need more audits? See 5-, 25-, and 100-audit packs</summary><div class="cards">${largerPacks}</div></details>
+      </section>
+      <section class="panel">
+        <h2>Before you buy</h2>
+        <p>Each Pro audit includes static findings, deeper analysis, and suggested fixes. <a href="/sample-report">View a sample Pro report</a>.</p>
+        <details><summary>Is this a subscription?</summary><p>No. Every pack is a one-time purchase. One credit runs one Pro audit.</p></details>
+        <details><summary>What happens after I pay?</summary><p>Stripe sends you back to ToolShield to activate and copy your Pro API key. Then paste your config into the Deep Audit Runner or use the Pro API. Your free scan is not automatically imported from this page.</p></details>
+        <details><summary>Will Pro apply the fixes for me?</summary><p>No. You get suggested changes and a CI workflow to review and apply yourself.</p></details>
+        <details><summary>Do I need to pay to see my free findings?</summary><p>No. Your score, grade, and findings are available without checkout or email.</p></details>
+        <p><a href="/docs">Read the docs</a> · <a href="/#pro">Homepage pricing section</a> · <a href="/directory">Browse the directory</a> · <a href="/">Home</a></p>
+      </section>
+      ${renderMcpQuickstart({ pricing: true })}
+    </main>${checkoutScript('mcp')}`);
 }
 
 function renderAboutPage(origin) {

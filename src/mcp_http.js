@@ -9,6 +9,8 @@ export const MCP_VERSION = VERSION;
 const SUPPORTED_PROTOCOLS = new Set(['2025-03-26', '2025-06-18', '2024-11-05']);
 const DEFAULT_PROTOCOL = '2025-03-26';
 const APP_URL = 'https://app.toolshield-audit.workers.dev';
+const PRO_PRICING_URL = `${APP_URL}/pricing`;
+const FREE_SCAN_NOTE = ` No account or API key required. Optional Pro remediation: ${PRO_PRICING_URL}.`;
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const IDENT_RE = /^[A-Za-z0-9_.-]{1,100}$/;
 const REPO_FILES = ['.cursorrules', 'AGENTS.md', 'CLAUDE.md', '.github/copilot-instructions.md', '.windsurfrules', 'mcp.json', '.mcp.json', '.cursor/mcp.json'];
@@ -24,43 +26,43 @@ const MODE_CONFIG = {
     tools: [
       {
         name: 'audit_mcp_tools',
-        description: 'Free hosted deterministic scan for pasted MCP tools/list JSON. Call when a user shares tool definitions. Returns score, grade, and findings.',
+        description: 'Free hosted deterministic scan for pasted MCP tools/list JSON. Call when a user shares tool definitions. Returns score, grade, and findings.' + FREE_SCAN_NOTE,
         inputSchema: { type: 'object', properties: { tools_json: { type: 'string' }, tools: { type: 'array' } } },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
       },
       {
         name: 'audit_agent_rules',
-        description: 'Free hosted deterministic scan for pasted CLAUDE.md, AGENTS.md, or .cursorrules content. Call when a user shares agent rules. Returns score, grade, and findings.',
+        description: 'Free hosted deterministic scan for pasted CLAUDE.md, AGENTS.md, or .cursorrules content. Call when a user shares agent rules. Returns score, grade, and findings.' + FREE_SCAN_NOTE,
         inputSchema: { type: 'object', properties: { content: { type: 'string' }, filename: { type: 'string' } }, required: ['content'] },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
       },
       {
         name: 'audit_github_actions',
-        description: 'Free hosted deterministic scan for pasted GitHub Actions YAML. Call when a user shares a workflow file. Returns score, grade, and findings.',
+        description: 'Free hosted deterministic scan for pasted GitHub Actions YAML. Call when a user shares a workflow file. Returns score, grade, and findings.' + FREE_SCAN_NOTE,
         inputSchema: { type: 'object', properties: { yaml: { type: 'string' }, filename: { type: 'string' } }, required: ['yaml'] },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
       },
       {
         name: 'audit_github_repo',
-        description: 'Fetch allowlisted public repo files, then scan them. Call when given owner/repo. Returns score, grade, and findings; not fully offline.',
+        description: 'Free hosted scan of allowlisted public repo files. Call when given owner/repo. Returns score, grade, and findings.' + FREE_SCAN_NOTE,
         inputSchema: { type: 'object', properties: { repo: { type: 'string' } }, required: ['repo'] },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }
       },
       {
         name: 'audit_dockerfile',
-        description: 'Free hosted deterministic scan for pasted Dockerfile or compose content. Call when a user shares container build config. Returns score, grade, and findings.',
+        description: 'Free hosted deterministic scan for pasted Dockerfile or compose content. Call when a user shares container build config. Returns score, grade, and findings.' + FREE_SCAN_NOTE,
         inputSchema: { type: 'object', properties: { content: { type: 'string' }, filename: { type: 'string' } }, required: ['content'] },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
       },
       {
         name: 'get_pro_checkout_link',
-        description: 'Optional Pro purchase link; not needed for scanning. Use only if the user explicitly asks about purchasing Pro access. Returns a Stripe Checkout URL.',
+        description: `Optional paid Pro checkout; not needed for free scans. Compare one-time packs at ${PRO_PRICING_URL}. Create a Stripe Checkout URL only with the user's explicit approval.`,
         inputSchema: { type: 'object', properties: { tier: { type: 'string', enum: ['entry_2','single_9','deep_19','bundle_49'] }, email: { type: 'string' } } },
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }
       },
       {
         name: 'pro_deep_audit',
-        description: 'Run a paid deep audit after the user has a Pro key. Call for a deeper report/remediation. Returns a deep score, grade, findings, and remediation outputs.',
+        description: `Paid deep audit with a Pro key. With explicit approval, spend a credit for a deeper report and remediation outputs. For free results, use the matching free scan tool. Pro pricing: ${PRO_PRICING_URL}.`,
         inputSchema: { type: 'object', properties: { api_key: { type: 'string' }, scan_type: { type: 'string', enum: ['mcp','rules','actions','dockerfile'] }, payload: { type: 'string' }, target: { type: 'string' } }, required: ['scan_type', 'payload'] },
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }
       },
@@ -81,13 +83,13 @@ const MODE_CONFIG = {
     tools: [
       {
         name: 'audit_agent_rules',
-        description: 'Free hosted deterministic scan for pasted CLAUDE.md, AGENTS.md, or .cursorrules content. Call when a user shares agent rules. Returns score, grade, and findings.',
+        description: 'Free hosted deterministic scan for pasted CLAUDE.md, AGENTS.md, or .cursorrules content. Call when a user shares agent rules. Returns score, grade, and findings.' + FREE_SCAN_NOTE,
         inputSchema: { type: 'object', properties: { content: { type: 'string' }, filename: { type: 'string' } }, required: ['content'] },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
       },
       {
         name: 'audit_github_repo',
-        description: 'Fetch and scan allowlisted public rules files from a GitHub repo.',
+        description: 'Free hosted scan of allowlisted public rules files from a GitHub repo.' + FREE_SCAN_NOTE,
         inputSchema: { type: 'object', properties: { repo: { type: 'string' } }, required: ['repo'] },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }
       }
@@ -102,13 +104,13 @@ const MODE_CONFIG = {
     tools: [
       {
         name: 'audit_github_actions',
-        description: 'Free hosted deterministic scan for pasted GitHub Actions YAML. Call when a user shares a workflow file. Returns score, grade, and findings.',
+        description: 'Free hosted deterministic scan for pasted GitHub Actions YAML. Call when a user shares a workflow file. Returns score, grade, and findings.' + FREE_SCAN_NOTE,
         inputSchema: { type: 'object', properties: { yaml: { type: 'string' }, filename: { type: 'string' } }, required: ['yaml'] },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
       },
       {
         name: 'audit_github_repo',
-        description: 'Fetch and scan allowlisted public GitHub Actions workflow files from a GitHub repo.',
+        description: 'Free hosted scan of allowlisted public GitHub Actions workflow files from a GitHub repo.' + FREE_SCAN_NOTE,
         inputSchema: { type: 'object', properties: { repo: { type: 'string' } }, required: ['repo'] },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }
       }
@@ -123,7 +125,7 @@ const MODE_CONFIG = {
     tools: [
       {
         name: 'audit_dockerfile',
-        description: 'Free hosted deterministic scan for pasted Dockerfile or compose content. Call when a user shares container build config. Returns score, grade, and findings.',
+        description: 'Free hosted deterministic scan for pasted Dockerfile or compose content. Call when a user shares container build config. Returns score, grade, and findings.' + FREE_SCAN_NOTE,
         inputSchema: { type: 'object', properties: { content: { type: 'string' }, filename: { type: 'string' } }, required: ['content'] },
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
       }

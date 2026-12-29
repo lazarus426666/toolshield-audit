@@ -20,20 +20,25 @@ function makeEnv(overrides = {}) {
   };
 }
 
-test('hero free scan link appears before the paid $9 CTA', () => {
+function heroActions() {
   const html = renderHomePage('https://example.com');
-  const paidIndex = html.indexOf('href="#pro" aria-label="Scan my repo — $9 full security report"');
-  const freeIndex = html.indexOf('href="#free-scan"');
-  assert.ok(paidIndex >= 0);
-  assert.ok(freeIndex >= 0);
-  assert.ok(freeIndex < paidIndex);
+  const hero = html.match(/<section class="panel hero">([\s\S]*?)<\/section>/);
+  assert.ok(hero, 'homepage should render a hero section');
+  const actions = hero[1].match(/<div class="actions">([\s\S]*?)<\/div>/);
+  assert.ok(actions, 'hero should render its CTA group');
+  return actions[1];
+}
+
+test('hero free scan link appears before both paid CTAs', () => {
+  const links = [...heroActions().matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(([, href]) => href);
+  assert.deepEqual(links, ['#free-scan', '/pricing', '#pro']);
 });
 
 test('hero keeps the free scan first, highlights the $2 offer, and keeps the $9 CTA secondary', () => {
-  const html = renderHomePage('https://example.com');
-  const match = html.match(/<div class="actions">([\s\S]*?)<\/div><ul>/);
-  assert.ok(match);
-  assert.match(match[1], /^<a class="cta" href="#free-scan" aria-label="Run the free MCP config security scan">Run the free scan — no signup needed<\/a><a class="cta" href="\/pricing">\$2 one-time audit report — no subscription<\/a><a class="secondary" href="#pro" aria-label="Scan my repo — \$9 full security report">Scan my repo — \$9 full report<\/a>/);
+  const actions = heroActions();
+  assert.match(actions, /^\s*<a class="cta" id="hero-free-scan" href="#free-scan">Run free scan — no signup<\/a>/);
+  assert.match(actions, /<a class="cta" href="\/pricing">Get 1 Pro audit — \$2 one-time<\/a>/);
+  assert.match(actions, /<a class="secondary" href="#pro">See the \$9 pack — 5 Pro audits<\/a>/);
 });
 
 test('/pricing shows a copy-ready MCP quickstart without replacing the $2 CTA', async () => {
@@ -72,9 +77,13 @@ test('allow_promotion_codes is gated by env.ALLOW_PROMOTION_CODES', async () => 
   assert.match(calls[1], /allow_promotion_codes=true/);
 });
 
-test('free scan section renders after the pro section', () => {
+test('free scan section renders between the hero preview and the Pro section', () => {
   const html = renderHomePage('https://example.com');
-  assert.ok(html.indexOf('<section id="pro" class="panel">') < html.indexOf('<section id="free-scan" class="panel">'));
+  const preview = html.indexOf('<h2 id="sample-preview-heading">Sample free scan result</h2>');
+  const free = html.indexOf('<section id="free-scan"');
+  const pro = html.indexOf('<section id="pro"');
+  assert.ok(preview >= 0 && preview < free && free < pro);
+  assert.match(html.slice(free, pro), /<form id="free-scan-form"/);
 });
 
 test('unpaid pro_session shows honest unpaid message and not activation copy', async () => {

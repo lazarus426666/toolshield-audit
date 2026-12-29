@@ -105,9 +105,14 @@ test('pricing buttons expose descriptive accessible names with buy, plan, price,
 });
 test('renderHomePage hero pro link targets matching #pro section and references the $9 tier', () => {
   const html = renderHomePage('https://example.com');
-  assert.match(html, /<a class="secondary" href="#pro" aria-label="Scan my repo — \$9 full security report">Scan my repo — \$9 full report<\/a>/);
-  assert.match(html, /<section id="pro" class="panel">/);
-  assert.match(html, /Instant Deep Audit \+ Fix Patch — \$9 for 5 Pro audits/);
+  const hero = html.match(/<section class="panel hero">([\s\S]*?)<\/section>/);
+  assert.ok(hero);
+  const link = hero[1].match(/<a class="secondary" href="#([^"]+)">See the \$9 pack — 5 Pro audits<\/a>/);
+  assert.ok(link);
+  assert.equal(link[1], 'pro');
+  const pro = html.match(/<section id="pro"[^>]*>([\s\S]*?)<\/section>/);
+  assert.ok(pro);
+  assert.match(pro[1], /Instant Deep Audit \+ Fix Patch — \$9 for 5 Pro audits/);
 });
 
 

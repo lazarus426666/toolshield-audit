@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { handleRequest } from '../src/worker.js';
 import { renderDirectoryPage, getDirectoryApiPayload } from '../src/directory.js';
@@ -137,10 +138,51 @@ test('/api/free-scan returns report identifiers without upsell and keeps email o
   assert.equal('upsell' in data, false);
 });
 
-test('free scan success branch persists captured email to both localStorage keys in source', () => {
-  const uiSource = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'ui.js'), 'utf8');
-  assert.match(uiSource, /localStorage\.setItem\("freeScanEmail",capturedEmail\)/);
-  assert.match(uiSource, /localStorage\.setItem\("ts_free_scan_email",capturedEmail\)/);
+test('successful free scans persist supplied email to both localStorage keys and allow no email', async () => {
+  const origin = 'https://example.com';
+  const testEnv = env();
+  const response = await handleRequest(new Request(origin), testEnv);
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+    .map(([, code]) => code)
+    .find((code) => code.includes("'/api/free-scan'"));
+  assert.ok(script, 'homepage should include the free scan client');
+
+  const elements = new Map([...html.matchAll(/<[a-z][^>]*\sid="([^"]+)"/g)].map(([, id]) => {
+    const listeners = new Map();
+    return [id, { value: '', style: {}, listeners, focus() {}, reportValidity: () => true,
+      addEventListener: (type, handler) => listeners.set(type, handler) }];
+  }));
+  const storage = new Map();
+  const requests = [];
+  runInNewContext(script, {
+    document: { getElementById: (id) => elements.get(id) },
+    localStorage: { setItem: (key, value) => storage.set(key, value) },
+    fetch: async (url, init) => {
+      requests.push({ url, method: init.method, body: JSON.parse(init.body) });
+      return handleRequest(new Request(new URL(url, origin), init), testEnv);
+    },
+  });
+
+  const submit = elements.get('free-scan-form').listeners.get('submit');
+  assert.equal(typeof submit, 'function');
+  const payload = '{"tools":[]}';
+  elements.get('fsInput').value = payload;
+  const email = 'reader@example.com';
+  const emailField = elements.get('free-scan-email');
+  emailField.value = ` ${email} `;
+  await submit({ preventDefault() {} });
+  assert.equal(elements.get('fsStatus').textContent, 'Scan complete.');
+  assert.deepEqual(requests[0], { url: '/api/free-scan', method: 'POST', body: { payload, email } });
+  assert.deepEqual(storage, new Map([['freeScanEmail', email], ['ts_free_scan_email', email]]));
+
+  storage.clear();
+  emailField.value = '';
+  await submit({ preventDefault() {} });
+  assert.equal(elements.get('fsStatus').textContent, 'Scan complete.');
+  assert.deepEqual(requests[1], { url: '/api/free-scan', method: 'POST', body: { payload } });
+  assert.equal(storage.size, 0);
 });
 
 test('/directory JSON-LD includes Dataset and ItemList', async () => {

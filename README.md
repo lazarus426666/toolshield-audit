@@ -12,14 +12,14 @@ Live web scanner (free): https://app.toolshield-audit.workers.dev/ · Pro pricin
 [![Glama](https://glama.ai/mcp/servers/lazarus426666/toolshield-audit/badges/score.svg)](https://glama.ai/mcp/servers/lazarus426666/toolshield-audit)
 [![TensorBlock MCP Registry](https://mcp-index.tensorblock.co/v1/servers/github-lazarus426666-toolshield-audit-33010ae8/badge.svg)](https://mcp-index.tensorblock.co/v1/servers/github-lazarus426666-toolshield-audit-33010ae8)
 
-Free live scanner: https://app.toolshield-audit.workers.dev/
+Free live scanner (no signup): https://app.toolshield-audit.workers.dev/#free-scan
 When to use: if you have an MCP tool manifest (mcp.json), agent rules file, GitHub Actions workflow, Dockerfile, or public repo you want checked, call the MCP server at https://app.toolshield-audit.workers.dev/mcp — the initialize response lists the call order.
 
 | Free scanner | Pro audit |
 | --- | --- |
 | $0, no signup | $2 = 1 audit, $9 = 5 audits, $19 = 25, $49 = 100 |
-| static pattern scan in your browser-free web UI | LLM-written analysis of findings |
-| findings list | findings + A-F grade, remediation pack: markdown report, SARIF, unified-diff patch, CI workflow |
+| hosted static scan or local CLI scan | LLM-written analysis of findings |
+| score, A–F grade, and findings | deeper analysis and remediation pack: markdown report, SARIF, suggested patch, CI workflow |
 | none | API key issued after Stripe payment |
 
 Paid plans: https://app.toolshield-audit.workers.dev/pricing
@@ -68,7 +68,7 @@ Use it as a quick external reference alongside the project docs.
 
 Start here: open the live scanner at https://app.toolshield-audit.workers.dev and run a quick scan from the web UI, or use the CLI against a local manifest if you already have one.
 
-Use the web UI quick-scan bar or call `POST /api/scan-repo` with:
+To scan a public repo, use the hosted MCP tool `audit_github_repo` or call `POST /api/scan-repo` with:
 
 ```json
 {"repo":"owner/repo"}
