@@ -70,6 +70,9 @@ test('checks each configured Stripe price before uploading the same four binding
   assert.deepEqual(validated.sort(), Object.keys(expectedPrices).sort());
   assert.equal(options.method, 'PUT');
   const metadata = JSON.parse(options.body.get('metadata'));
+  assert.deepEqual(metadata.bindings.find(({ name }) => name === 'FREE_SCAN_LIMITER'), {
+    name: 'FREE_SCAN_LIMITER', type: 'ratelimit', namespace_id: '630001', simple: { limit: 20, period: 60 }
+  });
   assert.deepEqual(Object.fromEntries(metadata.bindings.filter(({ name }) => name.startsWith('STRIPE_PRICE_'))
     .map(({ name, text }) => [name, text])), {
     STRIPE_PRICE_ENTRY_2: 'price_Entry', STRIPE_PRICE_SINGLE_9: 'price_Single',

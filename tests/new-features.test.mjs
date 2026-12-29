@@ -128,7 +128,7 @@ test('checkout captures lead once and does not double-bump stats:leads', async (
 
 
 test('/api/free-scan returns report identifiers without upsell and keeps email optional server-side', async () => {
-  const res = await handleRequest(new Request('https://x/api/free-scan', { method: 'POST', body: JSON.stringify({ payload: '{"tools":[]}', email: '' }) }), env());
+  const res = await handleRequest(new Request('https://x/api/free-scan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ payload: '{"tools":[]}', email: '' }) }), env());
   const data = await res.json();
   assert.equal(res.status, 200);
   assert.equal(data.ok, true);
@@ -380,7 +380,7 @@ test('src/ui.js includes automatic activation error UI with retry and support co
 
 test('free scan returns report_url/share_url and stores report payload', async () => {
   const envObj = env();
-  const res = await handleRequest(new Request('https://x/api/free-scan', { method: 'POST', body: JSON.stringify({ payload: '{\"tools\":[]}', email: 'Lead@Example.com' }) }), envObj);
+  const res = await handleRequest(new Request('https://x/api/free-scan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ payload: '{\"tools\":[]}', email: 'Lead@Example.com' }) }), envObj);
   const data = await res.json();
   assert.equal(res.status, 200);
   assert.match(String(data.report_id || ''), /^free_/);

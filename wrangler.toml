@@ -15,5 +15,13 @@ STRIPE_PRICE_ENTRY_2 = "price_1Uq2OKRGqcS2hSAMPpjqui9F"
 binding = "AUDIT_KV"
 id = "d2c5afc17afc4b459564242fc02005fc"
 
+# Keep in sync with src/free_scan_config.js (also used by scripts/deploy-cf.mjs).
+[[ratelimits]]
+name = "FREE_SCAN_LIMITER"
+namespace_id = "630001"
+  [ratelimits.simple]
+  limit = 20
+  period = 60
+
 [triggers]
 crons = ["*/10 * * * *"]

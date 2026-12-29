@@ -2,6 +2,8 @@ import { readFile, readdir } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { loadDeployConfig, PRICE_BINDING_SPECS, resolveDeployPriceBindings, validateTierPrices } from './deploy-price-config.mjs';
 
+import { FREE_SCAN_RATE_LIMIT } from '../src/free_scan_config.js';
+
 export { validateTierPrice } from './deploy-price-config.mjs';
 
 const OFFLINE_SKIP = 'TOOLSHIELD_SKIP_PRICE_CHECK';
@@ -109,6 +111,7 @@ async function deploy(cfg, priceBindings, env, fetchImpl) {
     compatibility_flags: [],
     bindings: [
       { name: 'AUDIT_KV', type: 'kv_namespace', namespace_id: cfg.kv_namespace_id },
+      FREE_SCAN_RATE_LIMIT,
       ...plainTextBindings
     ],
     keep_bindings: ['secret_text'],
@@ -131,7 +134,7 @@ async function deploy(cfg, priceBindings, env, fetchImpl) {
   const json = await res.json().catch(() => null);
   if (json?.success !== true) throw new Error('Cloudflare did not confirm module upload');
   console.log(`✓ Uploaded ${Object.keys(modules).length} modules to ${cfg.worker_name}`);
-  console.log(`  Bindings: AUDIT_KV (kv_namespace) + ${plainTextBindings.map((b) => b.name).join(', ')} (plain_text)`);
+  console.log(`  Bindings: AUDIT_KV (kv_namespace) + FREE_SCAN_LIMITER (ratelimit) + ${plainTextBindings.map((b) => b.name).join(', ')} (plain_text)`);
   console.log('  keep_bindings: ["secret_text"]');
 }
 

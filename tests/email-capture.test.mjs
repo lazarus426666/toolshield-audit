@@ -18,6 +18,7 @@ test('POST free scan with email writes lowercased lead key and increments leads 
   const env = makeEnv();
   const res = await handleRequest(new Request('https://x/api/free-scan', {
     method: 'POST',
+    headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ payload: scanPayload, email: 'Founder@Example.COM' })
   }), env);
   assert.equal(res.status, 200);
@@ -36,6 +37,7 @@ test('POST free scan without email writes no lead key and still returns 200', as
   const env = makeEnv();
   const res = await handleRequest(new Request('https://x/api/free-scan', {
     method: 'POST',
+    headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ payload: scanPayload })
   }), env);
   assert.equal(res.status, 200);
@@ -49,6 +51,7 @@ test('POST free scan with invalid email does not write lead key', async () => {
   const env = makeEnv();
   const res = await handleRequest(new Request('https://x/api/free-scan', {
     method: 'POST',
+    headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ payload: scanPayload, email: 'not-an-email' })
   }), env);
   assert.equal(res.status, 200);
@@ -59,6 +62,7 @@ test('POST free scan with legacy customer_email writes lead key', async () => {
   const env = makeEnv();
   const res = await handleRequest(new Request('https://x/api/free-scan', {
     method: 'POST',
+    headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ payload: scanPayload, customer_email: 'Legacy@Example.com' })
   }), env);
   assert.equal(res.status, 200);
