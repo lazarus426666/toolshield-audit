@@ -168,7 +168,11 @@ test('free scan form persists supplied email and runs the sample without email',
   const form = elements.get('free-scan-form');
   const submit = form.listeners.get('submit');
   assert.equal(typeof submit, 'function');
-  const payload = '{"tools":[]}';
+  const payload = JSON.stringify({ jsonrpc: '2.0', id: 1, result: { tools: [] } });
+  let focused = false;
+  elements.get('fsInput').focus = () => { focused = true; };
+  elements.get('hero-free-scan').listeners.get('click')({});
+  assert.equal(focused, true);
   elements.get('fsInput').value = payload;
   const email = 'reader@example.com';
   const emailField = elements.get('free-scan-email');
@@ -177,17 +181,21 @@ test('free scan form persists supplied email and runs the sample without email',
   assert.equal(elements.get('fsStatus').textContent, 'Scan complete.');
   assert.equal(elements.get('fsPricingCta').hidden, false);
   assert.deepEqual(requests[0], { url: '/api/free-scan', method: 'POST', body: { payload, email } });
+  assert.match(elements.get('fsOut').textContent, /Score: 100\/100 · Grade: A/);
   assert.deepEqual(storage, new Map([['freeScanEmail', email], ['ts_free_scan_email', email]]));
 
   storage.clear();
   emailField.value = '';
   const input = elements.get('fsInput');
   input.value = '';
+  let scrolled = false;
+  elements.get('free-scan').scrollIntoView = () => { scrolled = true; };
   let sampleSubmission;
   form.requestSubmit = () => { sampleSubmission = submit({ preventDefault() {} }); };
   const clickSample = elements.get('fsSample').listeners.get('click');
   assert.equal(typeof clickSample, 'function');
   clickSample();
+  assert.equal(scrolled, true);
   await sampleSubmission;
   assert.equal(elements.get('fsStatus').textContent, 'Scan complete.');
   assert.ok(JSON.parse(input.value).tools.length > 0);

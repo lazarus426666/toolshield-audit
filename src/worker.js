@@ -66,7 +66,7 @@ function renderPricingPage(origin) {
   const largerPacks = tiers.slice(1).map((tier) => pricingCard(tier.title, tier.price, tier.tier, 'mcp', '', { primary: false })).join('');
   return renderStaticPage(origin, '/pricing', 'MCP Security Audit Pricing', 'Compare ToolShield free scans with one-time Pro audit credits and remediation packs.', `
     <main>
-      <section class="panel">
+      <section class="panel price-section">
         <h1>MCP Security Audit Pricing</h1>
         <p>Use the free scan to find issues. Use Pro when you want a prioritized fix plan and files to help you act on it.</p>
         <table class="value-table">

@@ -98,6 +98,7 @@ function normalizeInput(input) {
   if (data && data.payload && Array.isArray(data.payload.tools)) return { format: 'payload-tools', tools: data.payload.tools.map(normalizeTool) };
   if (data && data.server && Array.isArray(data.server.tools)) return { format: 'server-tools', tools: data.server.tools.map(normalizeTool) };
   if (data && data.mcpServers) return { format: 'mcp-config', tools: Object.entries(data.mcpServers).map(([name, v]) => normalizeTool({ name, description: v?.description || '', inputSchema: v?.inputSchema || v?.input_schema || v?.schema || {}, command: JSON.stringify(v) })) };
+  if (Array.isArray(data?.result?.tools)) return { format: 'tools-list', tools: data.result.tools.map(normalizeTool) };
   return { format: 'unknown', tools: extractFromRaw(data) };
 }
 

@@ -14,6 +14,22 @@ test('mcp scanner still works', () => {
   assert.equal(report.grade, 'A');
 });
 
+test('JSON-RPC tools/list responses scan only the result tools with normal tool normalization', () => {
+  const tools = [
+    { toolName: 'weather_lookup', desc: 'Look up local weather.', input_schema: { type: 'object' } },
+    { name: 'incomplete_tool', inputSchema: { type: 'object' } },
+  ];
+  const response = { jsonrpc: '2.0', id: 1, result: { tools, nextCursor: 'next-page' } };
+  const expected = scanInput({ tools });
+  assert.equal(expected.scannedToolsCount, 2);
+  assert.ok(expected.findings.some((finding) => finding.tool === 'incomplete_tool'));
+  assert.deepEqual(scanInput(response), expected);
+  assert.deepEqual(scanInput(JSON.stringify(response)), expected);
+  assert.equal(scanInput({ ...response, tools: [] }).scannedToolsCount, 0);
+  assert.equal(scanInput({ ...response, result: { tools: [] } }).scannedToolsCount, 0);
+  assert.equal(scanInput({ ...response, result: { tools: {} } }).inputFormat, 'unknown');
+});
+
 test('tool description prompt injection fires deterministic rule', () => {
   const report = scanInput({
     tools: [{

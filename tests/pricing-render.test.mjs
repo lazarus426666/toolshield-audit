@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createContext, Script } from 'node:vm';
 import { handleRequest } from '../src/worker.js';
 import { renderHomePage, renderActionsPage, renderDockerPage } from '../src/ui.js';
 
@@ -126,4 +127,69 @@ test('pricing page links to the actual homepage Pro section, not /#pricing', asy
   const html = await (await handleRequest(new Request('https://x/pricing'))).text();
   assert.doesNotMatch(html, /href=["'][^"']*\/#pricing["']/i);
   assert.match(html, /href="\/#pro">Homepage pricing section/);
+});
+
+
+test('pricing scripts initialize the resume banner and bind every checkout tier', async () => {
+  const response = await handleRequest(new Request('https://x/pricing'));
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  const clicks = new Map();
+  const buttons = getCheckoutButtons(html).map(({ tag }) => ({
+    dataset: { tier: tag.match(/data-tier="([^"]+)"/)[1] },
+    addEventListener(event, listener) {
+      assert.equal(event, 'click');
+      assert.ok(!clicks.has(this), 'checkout should bind exactly once');
+      clicks.set(this, listener);
+    }
+  }));
+  const tiers = ['entry_2', 'single_9', 'deep_19', 'bundle_49'];
+  assert.deepEqual(buttons.map((button) => button.dataset.tier), tiers);
+
+  const requests = [];
+  const location = { search: '', href: 'https://x/pricing' };
+  const checkoutUrl = 'https://stripe.test/new-checkout';
+  const pendingUrl = 'https://stripe.test/pending-checkout?session=abc&locale=en';
+  const storage = new Map([['ts_pending_checkout', JSON.stringify({ url: pendingUrl, createdAt: Date.now() })]]);
+  const banners = [];
+  const context = createContext({
+    location,
+    localStorage: { getItem: (key) => storage.get(key), setItem: (key, value) => storage.set(key, value) },
+    document: {
+      getElementById: () => null,
+      querySelector: (selector) => selector.includes('.price-section') && html.includes('class="panel price-section"')
+        ? { insertBefore: (banner) => banners.push(banner) }
+        : null,
+      querySelectorAll: (selector) => selector === '.checkout-btn' ? buttons : [],
+      createElement: () => ({
+        children: [],
+        appendChild(child) { this.children.push(child); },
+        append() {},
+        attributes: new Map(),
+        setAttribute(key, value) { this.attributes.set(key, String(value)); },
+        getAttribute(key) { return this.attributes.get(key) ?? null; },
+        addEventListener() {}
+      })
+    },
+    fetch: async (url, { method, body }) => {
+      requests.push({ url, method, ...JSON.parse(body) });
+      return { ok: true, json: async () => ({ checkoutUrl }) };
+    },
+    alert: (message) => assert.fail(message)
+  });
+
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  assert.ok(scripts.length, 'expected inline pricing JavaScript');
+  for (const [, source] of scripts) new Script(source, { filename: '/pricing inline script' }).runInContext(context);
+  assert.equal(banners.length, 1);
+  assert.equal(banners[0].id, 'ts-resume-banner');
+  const resumeLink = banners[0].children.find((child) => child.className === 'cta');
+  assert.equal(resumeLink?.getAttribute('href'), pendingUrl);
+  assert.equal(clicks.size, tiers.length);
+
+  for (const button of buttons) await clicks.get(button)({ currentTarget: button });
+  assert.deepEqual(requests, tiers.map((tier) => ({
+    url: '/api/checkout', method: 'POST', tier, scan_type: 'mcp', target: '', payload: '', projectName: 'ToolShield Audit'
+  })));
+  assert.equal(location.href, checkoutUrl);
 });
