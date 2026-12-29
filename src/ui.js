@@ -55,7 +55,7 @@ export function renderHomePage(origin=APP_URL){return layout('ToolShield Audit',
   <a class="cta" id="hero-free-scan" href="#free-scan">Run free scan — no signup</a>
   <a class="cta" href="/pricing">Get 1 Pro audit — $2 one-time</a>
   <a class="secondary" href="#pro">See the $9 pack — 5 Pro audits</a>
-</div></div><aside class="sample-preview" aria-labelledby="sample-preview-heading"><h2 id="sample-preview-heading">Sample free scan result</h2><p><strong>88/100 · Grade B · 1 high finding</strong></p><p><code>TS-INJ-006</code> — Natural-language prompt injection in tool description</p><p><a href="/sample-report">See what a Pro remediation report adds</a></p></aside></section><section id="free-scan" class="panel"><h2>Free MCP config scan</h2><form id="free-scan-form" novalidate><div class="actions"><button class="secondary" type="button" id="fsSample">Run a sample scan — no file needed</button></div><label for="fsInput">Paste an MCP tool manifest or <code>tools/list</code> JSON</label><textarea id="fsInput" class="editor" rows="6" placeholder='{"tools":[…]}' aria-describedby="scan-data-note" spellcheck="false"></textarea><p id="scan-data-note"><small>Remove secrets before pasting. Anyone with the report link can view findings, which may include excerpts. Report links are kept for 14 days.</small></p><div class="actions"><button class="cta" type="submit" id="fsBtn">Run free scan</button></div><details><summary>Add an email for follow-up (optional)</summary><label for="free-scan-email">Work email (optional) — for follow-up on your report and fixes</label><input type="email" name="email" id="free-scan-email" autocomplete="email" placeholder="you@company.com"></details></form><p id="fsStatus" role="status"></p><div id="fsOut" class="mono" tabindex="-1" hidden></div><p id="fsReportLink" class="actions" hidden style="display:none"><a id="fsReportUrl" target="_blank" rel="noopener">Your report link</a><button id="fsCopyReport" class="secondary" type="button">Copy link</button></p><div id="fsUpgrade" class="panel" hidden><strong>Get a prioritized fix plan with Pro</strong><p>Go beyond the findings with a deeper audit, a remediation report, and a suggested patch and CI workflow. One audit costs $2, with no subscription.</p><a class="cta" href="/pricing">See Pro options from $2</a></div></section>
+</div></div><aside class="sample-preview" aria-labelledby="sample-preview-heading"><h2 id="sample-preview-heading">Sample free scan result</h2><p><strong>88/100 · Grade B · 1 high finding</strong></p><p><code>TS-INJ-006</code> — Natural-language prompt injection in tool description</p><p><a href="/sample-report">See what a Pro remediation report adds</a></p></aside></section><section id="free-scan" class="panel"><h2>Free MCP config scan</h2><form id="free-scan-form" novalidate><div class="actions"><button class="secondary" type="button" id="fsSample">Run a sample scan — no file needed</button></div><label for="fsInput">Paste an MCP tool manifest or <code>tools/list</code> JSON</label><textarea id="fsInput" class="editor" rows="6" placeholder='{"tools":[…]}' aria-describedby="scan-data-note" spellcheck="false"></textarea><p id="scan-data-note"><small>Remove secrets before pasting. Anyone with the report link can view findings, which may include excerpts. Report links are kept for 14 days.</small></p><div class="actions"><button class="cta" type="submit" id="fsBtn">Run free scan</button></div><details><summary>Add an email for follow-up (optional)</summary><label for="free-scan-email">Work email (optional) — for follow-up on your report and fixes</label><input type="email" name="email" id="free-scan-email" autocomplete="email" placeholder="you@company.com"></details></form><p id="fsStatus" role="status"></p><div id="fsOut" class="mono" tabindex="-1" hidden></div><p id="fsReportLink" class="actions" hidden style="display:none"><a id="fsReportUrl" target="_blank" rel="noopener">Your report link</a><button id="fsCopyReport" class="secondary" type="button">Copy link</button></p><p id="fsPricingCta" hidden>Need CI-ready SARIF and blocking checks? <a href="/pricing">See the $9 one-time Pro pack (5 audits) &rarr;</a></p><div id="fsUpgrade" class="panel" hidden><strong>Get a prioritized fix plan with Pro</strong><p>Go beyond the findings with a deeper audit, a remediation report, and a suggested patch and CI workflow. One audit costs $2, with no subscription.</p><a class="cta" href="/pricing">See Pro options from $2</a></div></section>
 <section class="panel" aria-labelledby="scan-trust-heading"><h2 id="scan-trust-heading">What happens when you scan?</h2><ul><li><strong>Static checks:</strong> ToolShield checks descriptions and schemas for hidden instructions, risky capabilities, and configuration issues. It does not run your tools.</li><li><strong>Results on this page:</strong> See a score, grade, and top findings as soon as the scan finishes. No signup, email, or payment required.</li><li><strong>Hosted, not public by default:</strong> The pasted content is sent to ToolShield. The scan saves a shareable report for 14 days, not a separate copy of your submission. Findings can include source excerpts. For local-only scanning, use <code>npx toolshield-audit ./manifest.json</code>.</li></ul></section>
 <script>(() => {
   const byId = (id) => document.getElementById(id);
@@ -68,6 +68,7 @@ export function renderHomePage(origin=APP_URL){return layout('ToolShield Audit',
   const output = byId('fsOut');
   const reportLink = byId('fsReportLink');
   const reportUrl = byId('fsReportUrl');
+  const pricingCta = byId('fsPricingCta');
   const upgrade = byId('fsUpgrade');
   byId('hero-free-scan').addEventListener('click', (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
@@ -88,7 +89,7 @@ export function renderHomePage(origin=APP_URL){return layout('ToolShield Audit',
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (button.disabled) return;
-    output.hidden = upgrade.hidden = true;
+    output.hidden = pricingCta.hidden = upgrade.hidden = true;
     reportLink.style.display = 'none';
     const payload = input.value;
     const contact = email.value.trim();
@@ -124,6 +125,7 @@ export function renderHomePage(origin=APP_URL){return layout('ToolShield Audit',
         reportLink.hidden = false;
         reportLink.style.display = '';
       }
+      pricingCta.hidden = false;
       upgrade.hidden = !findings.length;
       status.textContent = 'Scan complete.';
       output.focus();

@@ -57,6 +57,8 @@ test('/pricing shows a copy-ready MCP quickstart without replacing the $2 CTA', 
     mcpServers: { 'toolshield-audit': { type: 'http', url } },
   });
   assert.match(html, /data-tier="entry_2"[^>]*>Get 1 Pro audit — \$2 one-time, instant access<\/button>/);
+  assert.match(html, /<h2>5-, 25-, and 100-audit packs<\/h2>\s*<div class="cards">[\s\S]*?data-tier="single_9"/);
+  assert.doesNotMatch(html, /<details\b[^>]*>\s*<summary>[^<]*audit packs/);
   assert.ok(renderHomePage('https://example.com').includes(snippets[0][0]));
 });
 
@@ -83,7 +85,10 @@ test('free scan section renders between the hero preview and the Pro section', (
   const free = html.indexOf('<section id="free-scan"');
   const pro = html.indexOf('<section id="pro"');
   assert.ok(preview >= 0 && preview < free && free < pro);
-  assert.match(html.slice(free, pro), /<form id="free-scan-form"/);
+  const freeScan = html.slice(free, pro);
+  assert.match(freeScan, /<form id="free-scan-form"/);
+  assert.match(freeScan, /id="fsOut"[\s\S]*?<p id="fsPricingCta" hidden>Need CI-ready SARIF and blocking checks\? <a href="\/pricing">See the \$9 one-time Pro pack \(5 audits\) &rarr;<\/a><\/p>/);
+  assert.match(html.slice(pro), /^<section id="pro" class="panel">/);
 });
 
 test('home page offers one sample scan directly above the paste field', () => {

@@ -80,7 +80,8 @@ function renderPricingPage(origin) {
         </table>
         <p><a href="/#free-scan">Run a free scan</a></p>
         ${pricingCard(entry.title, entry.price, entry.tier, 'mcp', '', { primary: true, ctaLabel: 'Get 1 Pro audit — $2 one-time, instant access' })}
-        <details><summary>Need more audits? See 5-, 25-, and 100-audit packs</summary><div class="cards">${largerPacks}</div></details>
+        <h2>5-, 25-, and 100-audit packs</h2>
+        <div class="cards">${largerPacks}</div>
       </section>
       <section class="panel">
         <h2>Before you buy</h2>

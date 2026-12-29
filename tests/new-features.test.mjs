@@ -175,6 +175,7 @@ test('free scan form persists supplied email and runs the sample without email',
   emailField.value = ` ${email} `;
   await submit({ preventDefault() {} });
   assert.equal(elements.get('fsStatus').textContent, 'Scan complete.');
+  assert.equal(elements.get('fsPricingCta').hidden, false);
   assert.deepEqual(requests[0], { url: '/api/free-scan', method: 'POST', body: { payload, email } });
   assert.deepEqual(storage, new Map([['freeScanEmail', email], ['ts_free_scan_email', email]]));
 
@@ -192,6 +193,12 @@ test('free scan form persists supplied email and runs the sample without email',
   assert.ok(JSON.parse(input.value).tools.length > 0);
   assert.deepEqual(requests[1], { url: '/api/free-scan', method: 'POST', body: { payload: input.value } });
   assert.equal(storage.size, 0);
+  assert.equal(elements.get('fsPricingCta').hidden, false);
+
+  input.value = '';
+  await submit({ preventDefault() {} });
+  assert.equal(requests.length, 2);
+  assert.equal(elements.get('fsPricingCta').hidden, true);
 });
 
 test('/directory JSON-LD includes Dataset and ItemList', async () => {
