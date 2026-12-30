@@ -53,8 +53,8 @@ export function renderMcpQuickstart({ pricing = false, docs = false } = {}) {
 }</code></pre>` : ''}<p>Free scans, no API key${pricing ? '.' : ' — scan public GitHub repos, GitHub Actions, Dockerfiles, agent rules, and MCP configs. The 6 audit tools include the paid Pro deep audit, available for $2 one-time.'}</p></section>`;
 }
 
-export function renderHomePage(origin=APP_URL){return layout('ToolShield Audit','Deterministic MCP and AI agent security scanner with a free live scan plus paid deep audits, fix patches, and reusable audit credits for MCP tools and configs.',`<section class="panel hero"><div><h1>Find risky instructions in your MCP tools</h1><p>ToolShield scans MCP tool definitions for prompt injection, overly broad capabilities, and configuration risks. Get a score, a grade, and findings you can review right away.</p><div class="actions">
-  <a class="cta" id="hero-free-scan" href="#free-scan">Scan my config</a>
+export function renderHomePage(origin=APP_URL){return layout('ToolShield Audit','Deterministic MCP and AI agent security scanner with a free live scan plus paid deep audits, fix patches, and reusable audit credits for MCP tools and configs.',`<section class="panel hero"><div><h1>Find risky instructions in your MCP tools</h1><p>ToolShield scans MCP tool definitions for prompt injection, overly broad capabilities, and configuration risks. Get a score, a grade, and findings you can review right away. No signup or email required.</p><div class="actions">
+  <a class="cta" id="hero-free-scan" href="#free-scan">Scan my config for free</a>
   <button class="secondary" type="button" id="fsSample">Demo scan (sample data)</button>
   <a class="secondary" href="/pricing">Get 1 Pro audit — $2 one-time</a>
   <a class="secondary" href="#pro">See the $9 pack — 5 Pro audits</a>
