@@ -29,3 +29,19 @@ test('cli can emit json', () => {
   assert.equal(typeof report.score, 'number');
   assert.equal(ok.stderr, '');
 });
+
+test('local MCP tools/list describes both free scans without a Pro pitch', () => {
+  const result = spawnSync(process.execPath, ['bin/toolshield-audit.mjs', '--mcp'], {
+    cwd,
+    encoding: 'utf8',
+    input: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) + '\n',
+    timeout: 5000,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr);
+  const { result: { tools } } = JSON.parse(result.stdout);
+  assert.equal(tools.find(({ name }) => name === 'audit_mcp_manifest')?.description,
+    'Free local scan of an MCP manifest with deterministic rules.');
+  assert.equal(tools.find(({ name }) => name === 'audit_mcp_file')?.description,
+    'Free local scan of an MCP manifest file with deterministic rules.');
+});

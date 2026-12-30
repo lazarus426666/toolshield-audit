@@ -1,5 +1,5 @@
 name: toolshield-audit
-version: 1.14.63
+version: 1.14.64
 description: ToolShield Audit remote MCP server.
 transport: http
 server:
